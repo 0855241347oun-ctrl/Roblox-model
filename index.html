@@ -51,12 +51,28 @@
             </div>
             <div class="brand-copy">
               <h1 class="brand-title">ROBLOX 3D HOODIE STUDIO</h1>
-              <div class="brand-telemetry tabular-nums">
-                <span id="telemetry-tris">0 Tris</span>
+              <div id="brand-telemetry" class="brand-telemetry is-ugc-pass tabular-nums">
+                <span class="telemetry-dot" aria-hidden="true"></span>
+                <span id="telemetry-tris">0 / 4,000 Tris</span>
                 <span class="telemetry-sep" aria-hidden="true">·</span>
-                <span>R15 UGC Ready</span>
+                <span id="telemetry-badge-text" class="telemetry-badge-text">UGC Pass</span>
               </div>
             </div>
+          </div>
+
+          <div class="detail-switcher hud-glass" role="radiogroup" aria-label="ระดับความละเอียดเมช 3 มิติ">
+            <button type="button" class="detail-opt" role="radio" aria-checked="true" data-detail-level="ugc" title="โหมดผ่านเกณฑ์ Roblox UGC Marketplace (ไม่เกิน 4,000 Tris)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+              <span>UGC ≤4K</span>
+            </button>
+            <button type="button" class="detail-opt" role="radio" aria-checked="false" data-detail-level="hd" title="โหมดความละเอียดสูงสำหรับเรนเดอร์โชว์ (~30,000 Tris)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+              <span>HD 30K</span>
+            </button>
           </div>
         </div>
 
@@ -763,12 +779,45 @@
               <h3 class="section-title">ส่งออกโมเดล 3D สำหรับ Roblox</h3>
             </div>
 
+            <!-- Live Roblox UGC 4,000 Triangle Budget Card -->
+            <div id="ugc-budget-card" class="ugc-budget-card">
+              <div class="ugc-budget-top">
+                <span class="ugc-budget-label">งบโพลิกอน Roblox UGC</span>
+                <span id="ugc-budget-count" class="ugc-budget-count tabular-nums">0 / 4,000 Tris</span>
+              </div>
+              <div class="ugc-budget-track" aria-hidden="true">
+                <div id="ugc-budget-fill" class="ugc-budget-fill" style="width: 0%;"></div>
+              </div>
+              <div class="ugc-budget-status-row">
+                <span id="ugc-budget-status" class="ugc-budget-status">
+                  <svg id="ugc-budget-icon-pass" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 6 9 17l-5-5"/>
+                  </svg>
+                  <svg id="ugc-budget-icon-warn" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="8" x2="12" y2="12"/>
+                    <line x1="12" y1="16" x2="12.01" y2="16"/>
+                  </svg>
+                  <span id="ugc-budget-status-text">ผ่านเกณฑ์ Roblox UGC Marketplace</span>
+                </span>
+                <button id="btn-export-switch-ugc" type="button" class="ugc-switch-inline-btn" hidden>สลับเป็น UGC ≤4K</button>
+              </div>
+            </div>
+
             <div class="export-format-status">
               <span>รูปแบบการส่งออกปัจจุบัน</span>
               <span id="export-format-badge" class="export-format-mode">Skinned R15 .GLB</span>
             </div>
 
             <div class="switch-list">
+              <button id="sw-export-single-mesh" type="button" class="switch-row" role="switch" aria-checked="true">
+                <span class="switch-row-copy">
+                  <span class="switch-row-title">รวมเป็นเมชเดียว (Single Mesh · สำหรับ UGC)</span>
+                  <span class="switch-row-sub">ผสานฮู้ดเป็น Roblox_Hoodie_UGC ชิ้นเดียวตามมาตรฐาน Roblox</span>
+                </span>
+                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+              </button>
+
               <button id="sw-export-rig" type="button" class="switch-row" role="switch" aria-checked="true">
                 <span class="switch-row-copy">
                   <span class="switch-row-title">รวมโครงกระดูก R15 (Rigged SkinnedMesh)</span>

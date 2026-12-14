@@ -34,6 +34,9 @@ npx serve -l 8765 .
 
 ### 1. มุมมอง 3D Viewport และเครื่องมือตรวจสอบ
 - **ปรับมุมกล้องแบบลื่นไหล (OrbitControls):** คลิกซ้ายลากเพื่อหมุน, เลื่อนลูกกลิ้งเพื่อซูม, คลิกขวาลากเพื่อแพน
+- **สวิตช์ความละเอียดเมช (`UGC ≤4K` vs `HD 30K`):**
+  - **UGC ≤4K (ค่าเริ่มต้น):** ปรับลดจำนวนโพลิกอนของตัวฮู้ดให้อยู่ไม่เกิน **4,000 Triangles** (พร้อมป้ายสถานะสีเขียว `UGC Pass`) ตามข้อกำหนดของ Roblox Marketplace UGC โดยยังคงความโค้งมนและรายละเอียดครบถ้วนทั้งตอนฮู้ดลงและสวมฮู้ด
+  - **HD 30K:** โหมดความละเอียดสูง (~30,000 Triangles) สำหรับเรนเดอร์โชว์หรือถ่ายภาพปกความละเอียดสูง สามารถสลับไปมาได้ทันทีโดยไม่เสียสี ลาย สติกเกอร์ หรือท่าทางที่ตั้งไว้
 - **ปุ่มลัดมุมกล้องด่วน:**
   - `3/4 Hero` (คีย์ลัด `1`)
   - `ด้านหน้า (Front)` (คีย์ลัด `2`)
@@ -72,7 +75,10 @@ npx serve -l 8765 .
 - **เครื่องมือตรวจสอบและทดสอบท่าทาง:** เปิดดูโครงกระดูก (`Show Bones`), กรงครอบ (`Inner/Outer Cage`), แผนที่น้ำหนักผ้า (`Weight Heatmap`) และทดสอบท่าทางแบบเรียลไทม์ (`ท่ายืนปกติ`, `ทดสอบเดิน`, `ทดสอบโบกมือ`, `T-Pose`, `ยกแขนขึ้น` รวมถึงสไลเดอร์ยกแขนและงอข้อศอก)
 
 ### 5. การส่งออกไฟล์ (Export to Roblox & Blender)
-- **Skinned R15 `.GLB` / Static `.GLB`:** เลือกรวมโครงกระดูก R15 (glTF v2 `skins` ใน Bind Pose), รวม Roblox Inner/Outer Cage และรวมหุ่น R15 Mannequin พร้อมนำเข้า Blender หรือ Roblox Studio (`Avatar > Import 3D`)
+- **แถบตรวจสอบงบโพลิกอน Roblox UGC (UGC Budget Validator):** แสดงจำนวน Triangles ของตัวเสื้อฮู้ดเทียบกับขีดจำกัด `4,000 Tris` พร้อมแถบความคืบหน้าสีเขียว (`ผ่านเกณฑ์ Roblox UGC Marketplace`) หรือสีเหลืองอำพันพร้อมปุ่มสลับกลับเป็น `UGC ≤4K` ในคลิกเดียว
+- **Skinned R15 `.GLB` / Static `.GLB`:**
+  - **รวมเป็นเมชเดียว (Single Mesh · สำหรับ UGC):** เปิดไว้เป็นค่าเริ่มต้นในโหมด `UGC ≤4K` เพื่อผสานชิ้นส่วนฮู้ดทั้งหมดเป็นเมชเดียว (`Roblox_Hoodie_UGC`) พร้อมรักษา UV, Material Groups และ Skin Weights ครบถ้วนตามมาตรฐานอัปโหลด UGC
+  - เลือกรวมโครงกระดูก R15 (glTF v2 `skins` ใน Bind Pose), รวม Roblox Inner/Outer Cage และรวมหุ่น R15 Mannequin พร้อมนำเข้า Blender หรือ Roblox Studio (`Avatar > Import 3D`)
 - **`.OBJ` (Wavefront Mesh):** ส่งออกเมช 3 มิติใน Bind Pose
 - **2D Roblox Classic Shirt (`585x559` PNG):** เรนเดอร์เทมเพลต UV มาตรฐานของ Roblox Classic Shirt โดยรวมทั้งลายผ้าพื้นฐาน สติกเกอร์ทั้ง 4 โซน และลายสกรีนหลักตรงตามภาพ 3D
 - **3D Studio Snapshot (`.PNG`):** บันทึกภาพเรนเดอร์ความละเอียดสูงจากมุมกล้องปัจจุบัน
@@ -82,7 +88,7 @@ npx serve -l 8765 .
 ## การใช้งานสคริปต์ Blender (`blender/generate_roblox_hoodie.py`) เพื่อนำเข้า Roblox Studio
 
 1. เปิดโปรแกรม **Blender 3.6+** หรือ **Blender 4.x**
-2. สลับไปยังแถบ **Scripting** ด้านบน แล้วเปิดไฟล์ `C:\Projact\roblox-3d-hoodie\blender\generate_roblox_hoodie.py`
+2. สลับไปยังแถบ **Scripting** ด้านบน แล้วเปิดไฟล์ `C:\Projact\roblox-3d-hoodie\blender\generate_roblox_hoodie.py` (ค่าเริ่มต้นตั้ง `DETAIL_MODE = "UGC_4K"` ไม่เกิน 4,000 Tris และรวมเป็นเมช `Roblox_Hoodie_UGC` อัตโนมัติ หรือเปลี่ยนเป็น `"STUDIO_HD"` สำหรับงานเรนเดอร์ละเอียดสูง)
 3. กด **Run Script** (`Alt + P`) เพื่อสร้างฮู้ด R15 พร้อม **Armature กระดูก R15**, **Vertex Groups**, **Inner/Outer Cage** และ PBR Fabric Material
 4. ส่งออกเป็น `.glb` หรือ `.fbx` แล้วนำเข้า **Roblox Studio (Avatar > Import 3D)** เพื่อทดสอบด้วย **Accessory Fitting Tool**
 

@@ -261,6 +261,7 @@ export class StudioViewer {
     this.callbacks = {};
 
     this.backdropMode = 'obsidian';
+    this.detailLevel = 'ugc';
     this.wireframe = false;
     this.mannequinVisible = true;
     this.hoodUp = false;
@@ -272,6 +273,9 @@ export class StudioViewer {
     this.showBones = false;
     this.showCage = false;
     this.weightHeatmap = false;
+    this.activePoseId = 'bind';
+    this.manualBoneRotations = {};
+    this._lastDesignOptions = null;
 
     this.cameraAnim = null;
     this.rafId = null;
@@ -342,6 +346,7 @@ export class StudioViewer {
     this.setBackdrop(initialState.backdrop || 'obsidian');
 
     // Construct PBR Fabric Textures + Procedural 3D Roblox Hoodie
+    this.detailLevel = initialState.detailLevel === 'hd' ? 'hd' : 'ugc';
     this.hoodUp = Boolean(initialState.hoodUp);
     this.mannequinVisible = initialState.showMannequin !== false;
     this.wireframe = Boolean(initialState.wireframe);
@@ -352,10 +357,13 @@ export class StudioViewer {
     this.showBones = Boolean(initialState.showBones);
     this.showCage = Boolean(initialState.showCage);
     this.weightHeatmap = Boolean(initialState.weightHeatmap);
+    this.activePoseId = initialState.poseId || 'bind';
+    this._lastDesignOptions = { ...initialState };
 
     this.textures = createFabricTextures(THREE, initialState);
     this.hoodie = createRobloxHoodie(THREE, this.textures, {
       ...initialState,
+      detailLevel: this.detailLevel,
       hoodUp: this.hoodUp,
       showMannequin: this.mannequinVisible,
       wireframe: this.wireframe,
@@ -796,6 +804,8 @@ export class StudioViewer {
 
   resetBonesToAuto() {
     if (!this.rig || typeof this.rig.resetBonesToAuto !== 'function') return {};
+    this.activePoseId = 'bind';
+    this.manualBoneRotations = {};
     this.rig.resetBonesToAuto();
     if (this.weightHeatmap && typeof this.rig.setWeightHeatmap === 'function') {
       this.rig.setWeightHeatmap(true, this.selectedBone);
@@ -826,17 +836,141 @@ export class StudioViewer {
   }
 
   setPose(poseId = 'bind') {
+    this.activePoseId = poseId || 'bind';
+    this.manualBoneRotations = {};
     if (!this.rig || typeof this.rig.setPose !== 'function') return;
-    this.rig.setPose(poseId);
-    if (poseId !== 'bind' && this.rigMode === 'manual') {
-      // Keep gizmo synced cleanly if user previews a pose
+    this.rig.setPose(this.activePoseId);
+    if (this.activePoseId !== 'bind' && this.rigMode === 'manual') {
       this._syncGizmoToSelectedBone();
     }
   }
 
   setManualBoneRotation(boneName, eulerObj) {
+    if (boneName && eulerObj) {
+      this.manualBoneRotations[boneName] = { ...eulerObj };
+    }
     if (!this.rig || typeof this.rig.setManualBoneRotation !== 'function') return;
     this.rig.setManualBoneRotation(boneName, eulerObj);
+  }
+
+  /**
+   * Rebuilds the hoodie geometry and R15 rig at the requested detailLevel
+   * ('ugc' <= 4,000 tris vs 'hd' ~30K) while seamlessly preserving all user state
+   * (colors, patterns, stickers, hood state, mannequin, wireframe, rig mode,
+   * custom bone positions, active pose, heatmap, cage, and gizmo) with zero leaks.
+   */
+  setDetailLevel(level = 'ugc', designOptions = null) {
+    const nextLevel = level === 'hd' ? 'hd' : 'ugc';
+    if (designOptions) {
+      this._lastDesignOptions = { ...designOptions };
+    }
+    if (nextLevel === this.detailLevel && this.hoodie) {
+      return this.getMeshStats();
+    }
+
+    const prevBonePositions = this.getBonePositions();
+    const hadCustomBones = this._hasModifiedBones(prevBonePositions);
+    const savedPose = this.activePoseId;
+    const savedManualRots = {};
+    for (const [k, v] of Object.entries(this.manualBoneRotations || {})) {
+      savedManualRots[k] = { ...v };
+    }
+
+    // Detach gizmo cleanly before tearing down old rig & geometry
+    if (this.transformControls) {
+      this.transformControls.detach();
+    }
+
+    if (this.rig) {
+      if (typeof this.rig.dispose === 'function') {
+        this.rig.dispose();
+      }
+      this.rig = null;
+    }
+
+    if (this.hoodie) {
+      if (this.hoodie.root && this.hoodie.root.parent) {
+        this.hoodie.root.parent.remove(this.hoodie.root);
+      }
+      if (typeof this.hoodie.dispose === 'function') {
+        this.hoodie.dispose();
+      }
+      this.hoodie = null;
+    }
+
+    this.detailLevel = nextLevel;
+    const opts = this._lastDesignOptions || {};
+
+    this.hoodie = createRobloxHoodie(THREE, this.textures, {
+      ...opts,
+      detailLevel: this.detailLevel,
+      hoodUp: this.hoodUp,
+      showMannequin: this.mannequinVisible,
+      wireframe: this.wireframe,
+    });
+
+    if (this.hoodie && this.hoodie.root) {
+      this.scene.add(this.hoodie.root);
+    }
+
+    // Re-attach R15 rig cleanly on the rebuilt hoodie
+    this._initRigSystem({ poseId: 'bind' });
+
+    if (hadCustomBones && this.rig && typeof this.rig.setBonePosition === 'function') {
+      const prevMirror = this.boneMirror;
+      if (typeof this.rig.setBoneMirror === 'function') {
+        this.rig.setBoneMirror(false);
+      }
+      for (const [boneName, pos] of Object.entries(prevBonePositions)) {
+        this.rig.setBonePosition(boneName, pos);
+      }
+      if (typeof this.rig.setBoneMirror === 'function') {
+        this.rig.setBoneMirror(prevMirror);
+      }
+      if (typeof this.rig.rebindWeights === 'function') {
+        this.rig.rebindWeights(this.rigSmoothness);
+      }
+    }
+
+    // Restore active pose & manual pose rotations
+    this.activePoseId = savedPose;
+    if (this.rig && typeof this.rig.setPose === 'function') {
+      this.rig.setPose(savedPose);
+    }
+    this.manualBoneRotations = savedManualRots;
+    if (this.rig && typeof this.rig.setManualBoneRotation === 'function') {
+      for (const [boneName, rot] of Object.entries(savedManualRots)) {
+        if (rot.x || rot.y || rot.z) {
+          this.rig.setManualBoneRotation(boneName, rot);
+        }
+      }
+    }
+
+    // Restore weight heatmap & gizmo attachment
+    if (this.weightHeatmap && this.rig && typeof this.rig.setWeightHeatmap === 'function') {
+      this.rig.setWeightHeatmap(true, this.selectedBone);
+    }
+    this._highlightSelectedJointMarker();
+    this._syncGizmoToSelectedBone();
+
+    return this.getMeshStats();
+  }
+
+  _hasModifiedBones(positions) {
+    if (!positions || !Array.isArray(R15_BONE_DEFINITIONS)) return false;
+    for (const def of R15_BONE_DEFINITIONS) {
+      const p = positions[def.name];
+      const d = def.defaultPosition || def.position;
+      if (!p || !d) continue;
+      if (
+        Math.abs(p.x - d[0]) > 1e-4 ||
+        Math.abs(p.y - d[1]) > 1e-4 ||
+        Math.abs(p.z - d[2]) > 1e-4
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // -------------------------------------------------------------------------
@@ -1003,6 +1137,7 @@ export class StudioViewer {
 
   updateDesign(options = {}) {
     if (!this.hoodie) return;
+    this._lastDesignOptions = { ...options };
     const prevTextures = this.textures;
     const nextTextures = createFabricTextures(THREE, options);
 
@@ -1082,16 +1217,37 @@ export class StudioViewer {
     this.setCameraPreset('hero', 520);
   }
 
+  getHoodieTriangleCount() {
+    if (!this.hoodie) return 0;
+    if (typeof this.hoodie.getHoodieTriangleCount === 'function') {
+      return this.hoodie.getHoodieTriangleCount();
+    }
+    return countGroupStats(this.hoodie.hoodieGroup, true).triangles;
+  }
+
+  getTriangleCount() {
+    return this.getHoodieTriangleCount();
+  }
+
   getMeshStats() {
     if (!this.hoodie) {
-      return { hoodieTriangles: 0, totalTriangles: 0, meshCount: 0 };
+      return {
+        hoodieTriangles: 0,
+        totalTriangles: 0,
+        meshCount: 0,
+        detailLevel: this.detailLevel,
+        ugcPass: true,
+      };
     }
     const hoodieStats = countGroupStats(this.hoodie.hoodieGroup, true);
+    const hoodieTriangles = this.getHoodieTriangleCount();
     const totalStats = countGroupStats(this.hoodie.root, true);
     return {
-      hoodieTriangles: hoodieStats.triangles,
+      hoodieTriangles,
       totalTriangles: totalStats.triangles,
       meshCount: hoodieStats.meshes,
+      detailLevel: this.detailLevel,
+      ugcPass: hoodieTriangles <= 4000,
     };
   }
 
@@ -1115,6 +1271,7 @@ export class StudioViewer {
     includeRig = true,
     includeCage = false,
     includeMannequin = false,
+    mergeSingleMesh = false,
     filename = 'roblox-3d-hoodie.glb',
   } = {}) {
     if (!this.hoodie) {
@@ -1142,6 +1299,7 @@ export class StudioViewer {
           includeRig: Boolean(includeRig),
           includeCage: Boolean(includeCage),
           includeMannequin: Boolean(includeMannequin),
+          mergeSingleMesh: Boolean(mergeSingleMesh),
         });
         exportTarget = prepared && prepared.object;
       }

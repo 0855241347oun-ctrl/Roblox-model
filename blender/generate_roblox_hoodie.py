@@ -54,11 +54,97 @@ from mathutils import Vector
 # USER CONFIGURATION
 # =============================================================================
 
+# Detail tier preset:
+#   "UGC_4K"    -> Strictly <= 3,800 triangles (Roblox Marketplace UGC 4,000-tri cap!),
+#                  joined into a single skinned `Roblox_Hoodie_UGC` mesh by default!
+#   "STUDIO_HD" -> High-poly (~30K tris) separate components + Subdivision for hero renders.
+DETAIL_MODE = "UGC_4K"
+
+DETAIL_PRESETS = {
+    "UGC_4K": {
+        "torso_nu": 28,
+        "torso_nv": 12,
+        "neck_nu": 14,
+        "neck_nv": 2,
+        "waist_nu": 24,
+        "waist_nv": 5,
+        "waist_flutes": 0,
+        "pocket_nu": 12,
+        "pocket_nv": 7,
+        "pocket_in_nu": 4,
+        "pocket_in_nv": 3,
+        "sleeve_nu": 13,
+        "sleeve_nv": 14,
+        "cuff_nu": 13,
+        "cuff_nv": 4,
+        "cuff_flutes": 0,
+        "hd_collar_nu": 18,
+        "hd_collar_nv": 6,
+        "hd_drape_nu": 16,
+        "hd_drape_nv": 13,
+        "hu_nu": 18,
+        "hu_outer": 7,
+        "hu_rim": 3,
+        "hu_inner": 6,
+        "hu_skirt_nu": 16,
+        "hu_skirt_nv": 3,
+        "grom_maj": 10,
+        "grom_min": 4,
+        "cord_nu": 6,
+        "cord_steps": 11,
+        "aglet_segs": 8,
+        "aglet_bevel": False,
+        "subsurf_vp": 0,
+        "subsurf_rn": 0,
+        "join_single_mesh": True,
+    },
+    "STUDIO_HD": {
+        "torso_nu": 64,
+        "torso_nv": 28,
+        "neck_nu": 36,
+        "neck_nv": 6,
+        "waist_nu": 72,
+        "waist_nv": 14,
+        "waist_flutes": 56,
+        "pocket_nu": 30,
+        "pocket_nv": 18,
+        "pocket_in_nu": 14,
+        "pocket_in_nv": 10,
+        "sleeve_nu": 32,
+        "sleeve_nv": 34,
+        "cuff_nu": 40,
+        "cuff_nv": 12,
+        "cuff_flutes": 28,
+        "hd_collar_nu": 44,
+        "hd_collar_nv": 14,
+        "hd_drape_nu": 44,
+        "hd_drape_nv": 32,
+        "hu_nu": 48,
+        "hu_outer": 18,
+        "hu_rim": 6,
+        "hu_inner": 14,
+        "hu_skirt_nu": 40,
+        "hu_skirt_nv": 8,
+        "grom_maj": 24,
+        "grom_min": 10,
+        "cord_nu": 10,
+        "cord_steps": 26,
+        "aglet_segs": 16,
+        "aglet_bevel": True,
+        "subsurf_vp": 1,
+        "subsurf_rn": 2,
+        "join_single_mesh": False,
+    },
+}
+
 CONFIG = {
     # Clear existing scene objects before generating
     "CLEAR_SCENE": True,
 
-    # Hood state visible on generation (both collections are built; toggle anytime!)
+    # Detail mode ("UGC_4K" <= 3,800 tris single mesh | "STUDIO_HD" high-poly + Subsurf)
+    "DETAIL_MODE": DETAIL_MODE,
+
+    # Hood state visible on generation
     "HOOD_UP_DEFAULT": False,
 
     # Include stylized Roblox R15 proportion reference mannequin
@@ -74,13 +160,6 @@ CONFIG = {
 
     # Add 3-point studio lighting + hero camera for immediate preview
     "CREATE_STUDIO_SCENE": True,
-
-    # Detail preset: "HIGH" (showcase/render) or "UGC" (lighter Roblox UGC base mesh)
-    "GRID_DETAIL": "HIGH",
-
-    # Non-destructive Subdivision Surface modifier viewport / render levels
-    "SUBSURF_VIEWPORT": 1,
-    "SUBSURF_RENDER": 2,
 
     # Run Blender's Smart UV Project on auxiliary parts (Torso & Sleeves already
     # receive tailored distortion-free seam UVs directly in bmesh!)
@@ -590,16 +669,16 @@ def sample_front_torso_at_x(x_target: float, v_torso: float):
 # HOODIE COMPONENT BUILDERS
 # =============================================================================
 
-def build_torso(col, mats, detail_scale: float):
+def build_torso(col, mats, dcfg: dict):
     """
     Builds the sculpted watertight torso shell with Front/Back material slots,
     marked side UV seams, and exact split per-loop UVs across the seams so
     Front (+Z) and Back (-Z) graphics map right-side-up with zero seam stretch.
     """
-    nu = int(round(64 * detail_scale))
+    nu = dcfg["torso_nu"]
     if nu % 2 != 0:
         nu += 1
-    nv = int(round(28 * detail_scale))
+    nv = dcfg["torso_nv"]
     half_nu = nu // 2
     a_ref = 0.472
     y_min, y_max = 0.955, 1.668
@@ -684,8 +763,8 @@ def build_torso(col, mats, detail_scale: float):
 
     liner = build_quad_grid_object(
         "Hoodie_NeckLiner",
-        int(round(36 * detail_scale)),
-        6,
+        dcfg["neck_nu"],
+        dcfg["neck_nv"],
         eval_liner,
         col,
         materials=mats["lining"],
@@ -695,10 +774,10 @@ def build_torso(col, mats, detail_scale: float):
     return torso, liner
 
 
-def build_waist_rib(col, mats, detail_scale: float):
-    nu = int(round(72 * detail_scale))
-    nv = int(round(14 * detail_scale))
-    rib_count = 56
+def build_waist_rib(col, mats, dcfg: dict):
+    nu = dcfg["waist_nu"]
+    nv = dcfg["waist_nv"]
+    rib_count = dcfg["waist_flutes"]
 
     def eval_fn(i, j, n_u, n_v):
         t = i / n_u
@@ -721,7 +800,7 @@ def build_waist_rib(col, mats, detail_scale: float):
             flute_amp = 0.0042 * math.sin(clamp(p * 1.05, 0.0, 1.0) * math.pi * 0.95)
 
         sx, sz = superellipse(theta, a, b, 2.68)
-        flute = math.cos(theta * rib_count) * flute_amp
+        flute = math.cos(theta * rib_count) * flute_amp if rib_count > 0 else 0.0
         r = math.hypot(sx, sz) or 1.0
         return sx + (sx / r) * flute, y, sz + (sz / r) * flute, t * 2.0, vf
 
@@ -738,14 +817,14 @@ def build_waist_rib(col, mats, detail_scale: float):
     )
 
 
-def build_kangaroo_pocket(col, mats, detail_scale: float):
+def build_kangaroo_pocket(col, mats, dcfg: dict):
     v_min, v_max = 0.025, 0.332
 
     def half_w(vf: float) -> float:
         return lerp(0.264, 0.168, smoothstep(0.22, 0.96, vf))
 
-    nu = int(round(30 * detail_scale))
-    nv = int(round(18 * detail_scale))
+    nu = dcfg["pocket_nu"]
+    nv = dcfg["pocket_nv"]
 
     def eval_pouch(i, j, n_u, n_v):
         uf = i / n_u
@@ -801,8 +880,8 @@ def build_kangaroo_pocket(col, mats, detail_scale: float):
 
     inner = build_quad_grid_object(
         "Hoodie_KangarooPocketInterior",
-        14,
-        10,
+        dcfg["pocket_in_nu"],
+        dcfg["pocket_in_nv"],
         eval_inner,
         col,
         materials=mats["shadow_interior"],
@@ -826,8 +905,9 @@ def compute_sleeve_frames(control_pts, steps: int):
     return frames
 
 
-def build_sleeve_and_cuff(side: int, col, mats, detail_scale: float):
+def build_sleeve_and_cuff(side: int, col, mats, dcfg: dict):
     suffix = "L" if side > 0 else "R"
+    sleeve_mat = mats["sleeve_left"] if side > 0 else mats["sleeve_right"]
     control_pts = [
         Vector((side * 0.305, 1.452, -0.008)),
         Vector((side * 0.415, 1.444, -0.008)),
@@ -838,8 +918,8 @@ def build_sleeve_and_cuff(side: int, col, mats, detail_scale: float):
         Vector((side * 0.628, 0.914, 0.022)),
     ]
 
-    nu = int(round(32 * detail_scale))
-    nv = int(round(34 * detail_scale))
+    nu = dcfg["sleeve_nu"]
+    nv = dcfg["sleeve_nv"]
     frames = compute_sleeve_frames(control_pts, nv)
     phi_offset = math.pi if side > 0 else 0.0
 
@@ -879,7 +959,7 @@ def build_sleeve_and_cuff(side: int, col, mats, detail_scale: float):
         db += (db / r_len) * rad_add
 
         pos = pt + n_v_vec * dn + b_v * db
-        return pos.x, pos.y, pos.z, uf, 1.0 - t
+        return pos.x, pos.y, pos.z, 1.0 - uf, 1.0 - t
 
     sleeve_obj = build_quad_grid_object(
         f"Hoodie_Sleeve_{suffix}",
@@ -887,7 +967,7 @@ def build_sleeve_and_cuff(side: int, col, mats, detail_scale: float):
         nv,
         eval_sleeve,
         col,
-        materials=mats["sleeve"],
+        materials=sleeve_mat,
         flip_winding=False,
         wrap_u=True,
         seam_cols=[0],
@@ -896,8 +976,9 @@ def build_sleeve_and_cuff(side: int, col, mats, detail_scale: float):
     # Ribbed wrist cuff continuing along exact forearm exit tangent
     end_pt, end_t, end_n, end_b = frames[-1]
     cuff_len = 0.098
-    cuff_nu = int(round(40 * detail_scale))
-    cuff_nv = int(round(12 * detail_scale))
+    cuff_nu = dcfg["cuff_nu"]
+    cuff_nv = dcfg["cuff_nv"]
+    cuff_flutes = dcfg["cuff_flutes"]
 
     def eval_cuff(i, j, n_u, n_v):
         uf = i / n_u
@@ -916,7 +997,7 @@ def build_sleeve_and_cuff(side: int, col, mats, detail_scale: float):
             flute_amp = 0.001 * (1.0 - p)
 
         dn, db = superellipse(phi, rad, rad * 1.03, 2.2)
-        flute = math.cos(phi * 28.0) * flute_amp
+        flute = math.cos(phi * cuff_flutes) * flute_amp if cuff_flutes > 0 else 0.0
         r_len = math.hypot(dn, db) or 1.0
         dn += (dn / r_len) * flute
         db += (db / r_len) * flute
@@ -939,11 +1020,11 @@ def build_sleeve_and_cuff(side: int, col, mats, detail_scale: float):
     return sleeve_obj, cuff_obj, (cuff_exit, end_t, end_n, end_b, side)
 
 
-def build_hood_down(col, mats, detail_scale: float):
+def build_hood_down(col, mats, dcfg: dict):
     """Builds the resting folded Hood Down (collar neckband + multi-fold back drape)."""
-    c_nu = int(round(44 * detail_scale))
-    c_nv = int(round(14 * detail_scale))
-    split_c = int(round(c_nv * 0.56))
+    c_nu = dcfg["hd_collar_nu"]
+    c_nv = dcfg["hd_collar_nv"]
+    split_c = max(1, min(c_nv - 1, int(round(c_nv * 0.56))))
 
     def eval_collar(i, j, n_u, n_v):
         uf = i / n_u
@@ -992,9 +1073,9 @@ def build_hood_down(col, mats, detail_scale: float):
         (0.015, -0.028),
     ]
 
-    d_nu = int(round(44 * detail_scale))
-    d_nv = int(round(32 * detail_scale))
-    split_d = int(round(d_nv * 0.72))
+    d_nu = dcfg["hd_drape_nu"]
+    d_nv = dcfg["hd_drape_nv"]
+    split_d = max(1, min(d_nv - 1, int(round(d_nv * 0.72))))
 
     def eval_drape(i, j, n_u, n_v):
         uf = i / n_u
@@ -1041,7 +1122,7 @@ def build_hood_down(col, mats, detail_scale: float):
     return collar, drape
 
 
-def build_hood_up(col, mats, detail_scale: float):
+def build_hood_up(col, mats, dcfg: dict):
     """Builds the sculpted double-walled Hood Up with rolled face rim & inner lining."""
     def eval_hood_surface(alpha: float, t: float, inset: float = 0.0):
         sa, ca = math.sin(alpha), math.cos(alpha)
@@ -1072,10 +1153,10 @@ def build_hood_up(col, mats, detail_scale: float):
         z -= peak * 0.018 * (1.0 - inset * 10.0)
         return x, y, z
 
-    nu = int(round(48 * detail_scale))
-    n_outer = int(round(18 * detail_scale))
-    n_rim = 6
-    n_inner = int(round(14 * detail_scale))
+    nu = dcfg["hu_nu"]
+    n_outer = dcfg["hu_outer"]
+    n_rim = dcfg["hu_rim"]
+    n_inner = dcfg["hu_inner"]
     nv = n_outer + n_rim + n_inner
     wall = 0.032
     split_row = n_outer + int(n_rim * 0.55)
@@ -1131,8 +1212,8 @@ def build_hood_up(col, mats, detail_scale: float):
 
     collar_base = build_quad_grid_object(
         "Hoodie_HoodUp_CollarBase",
-        int(round(40 * detail_scale)),
-        8,
+        dcfg["hu_skirt_nu"],
+        dcfg["hu_skirt_nv"],
         eval_skirt,
         col,
         materials=mats["body"],
@@ -1142,7 +1223,7 @@ def build_hood_up(col, mats, detail_scale: float):
     return shell, collar_base
 
 
-def build_drawstrings_and_hardware(col, mats):
+def build_drawstrings_and_hardware(col, mats, dcfg: dict):
     """Builds curved hanging drawstrings (mesh tubes), metallic grommets & aglet tips."""
     created = []
     for side in (-1, 1):
@@ -1151,7 +1232,7 @@ def build_drawstrings_and_hardware(col, mats):
 
         # 1. Metallic Grommet Eyelet (torus mesh)
         bm = bmesh.new()
-        seg_maj, seg_min = 24, 10
+        seg_maj, seg_min = dcfg["grom_maj"], dcfg["grom_min"]
         r_maj, r_min = 0.0135, 0.0042
         rings = []
         for a_i in range(seg_maj):
@@ -1195,7 +1276,7 @@ def build_drawstrings_and_hardware(col, mats):
             sample_cord(0.013, end_v, 0.018),
         ]
 
-        cord_steps = 26
+        cord_steps = dcfg["cord_steps"]
         cord_frames = compute_sleeve_frames(pts_three, cord_steps)
         cord_rad = 0.0076
 
@@ -1208,7 +1289,7 @@ def build_drawstrings_and_hardware(col, mats):
 
         cord_obj = build_quad_grid_object(
             f"Hoodie_Drawstring_{suffix}",
-            10,
+            dcfg["cord_nu"],
             cord_steps,
             eval_cord,
             col,
@@ -1229,7 +1310,7 @@ def build_drawstrings_and_hardware(col, mats):
             bm_a,
             cap_ends=True,
             cap_tris=False,
-            segments=16,
+            segments=dcfg["aglet_segs"],
             radius1=0.0082,
             radius2=0.0088,
             depth=aglet_len,
@@ -1247,9 +1328,10 @@ def build_drawstrings_and_hardware(col, mats):
         aglet_obj.rotation_mode = "QUATERNION"
         aglet_obj.rotation_quaternion = Vector((0.0, 0.0, -1.0)).rotation_difference(end_dir)
 
-        bev = aglet_obj.modifiers.new("Bevel", "BEVEL")
-        bev.width = 0.0018
-        bev.segments = 2
+        if dcfg["aglet_bevel"]:
+            bev = aglet_obj.modifiers.new("Bevel", "BEVEL")
+            bev.width = 0.0018
+            bev.segments = 2
         created.append(aglet_obj)
 
     return created
@@ -1750,6 +1832,52 @@ def export_roblox_fbx(filepath: str, hoodie_collection, cage_collection=None):
     print(f"[Roblox Hoodie] Exported Skinned FBX -> {filepath}")
 
 
+def count_triangulated_faces(obj) -> int:
+    """Returns exact triangle count after triangulation for Roblox UGC budget auditing."""
+    if obj.type != "MESH" or not obj.data:
+        return 0
+    return sum(max(0, len(p.vertices) - 2) for p in obj.data.polygons)
+
+
+def join_hoodie_into_single_ugc_mesh(objects, target_name: str, target_col, arm_obj=None):
+    """
+    Joins all active hoodie parts into ONE single Roblox UGC mesh (`Roblox_Hoodie_UGC`),
+    preserving every material slot, UVMap, and R15 Vertex Group / Armature skinning.
+    """
+    valid = [o for o in objects if o is not None and o.type == "MESH"]
+    if not valid:
+        return None
+
+    # Ensure every part is temporarily unhidden and in target collection before join
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in valid:
+        obj.hide_viewport = False
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = valid[0]
+    bpy.ops.object.join()
+
+    merged = bpy.context.view_layer.objects.active
+    merged.name = target_name
+    if merged.data:
+        merged.data.name = target_name
+    link_object_to_collection(merged, target_col)
+
+    # Ensure a single clean Armature modifier if rigged
+    if arm_obj is not None:
+        arm_mods = [m for m in merged.modifiers if m.type == "ARMATURE"]
+        for extra in arm_mods[1:]:
+            merged.modifiers.remove(extra)
+        if not arm_mods:
+            arm_mod = merged.modifiers.new(name="R15_Armature", type="ARMATURE")
+            arm_mod.object = arm_obj
+            arm_mod.use_vertex_groups = True
+        merged.parent = arm_obj
+        merged.matrix_parent_inverse = arm_obj.matrix_world.inverted()
+
+    set_smooth_shading(merged)
+    return merged
+
+
 # =============================================================================
 # MAIN ENTRY POINT
 # =============================================================================
@@ -1758,23 +1886,28 @@ def main():
     if CONFIG["CLEAR_SCENE"]:
         clear_scene()
 
-    detail_scale = 0.65 if CONFIG["GRID_DETAIL"].upper() == "UGC" else 1.0
-    sub_vp = CONFIG["SUBSURF_VIEWPORT"]
-    sub_rn = CONFIG["SUBSURF_RENDER"]
+    mode_key = str(CONFIG.get("DETAIL_MODE", DETAIL_MODE)).upper()
+    if mode_key not in DETAIL_PRESETS:
+        mode_key = "UGC_4K"
+    dcfg = DETAIL_PRESETS[mode_key]
+    sub_vp = dcfg["subsurf_vp"]
+    sub_rn = dcfg["subsurf_rn"]
     colors = CONFIG["COLORS"]
     rough = CONFIG["FABRIC_ROUGHNESS"]
+    hood_up = bool(CONFIG["HOOD_UP_DEFAULT"])
 
     # Collections for clean Blender Outliner organization
     col_hoodie = get_or_create_collection("Roblox_3D_Hoodie")
     col_hood_down = get_or_create_collection("Hood_Down_State", parent=col_hoodie)
     col_hood_up = get_or_create_collection("Hood_Up_State", parent=col_hoodie)
 
-    # Create PBR Material Library
+    # Create PBR Material Library (with independent Left & Right sleeve slots!)
     mats = {
         "body": create_fleece_material("Mat_Hoodie_Body", colors["body"], rough),
         "front": create_fleece_material("Mat_Hoodie_FrontPrint", colors["body"], rough, add_graphic_slot=True),
         "back": create_fleece_material("Mat_Hoodie_BackPrint", colors["body"], rough, add_graphic_slot=True),
-        "sleeve": create_fleece_material("Mat_Hoodie_Sleeve", colors["sleeve"], rough),
+        "sleeve_left": create_fleece_material("Mat_Hoodie_Sleeve_L", colors["sleeve"], rough, add_graphic_slot=True),
+        "sleeve_right": create_fleece_material("Mat_Hoodie_Sleeve_R", colors["sleeve"], rough, add_graphic_slot=True),
         "rib": create_fleece_material("Mat_Hoodie_Rib", colors["rib"], clamp(rough + 0.04, 0.2, 1.0), ribbed=True, bump_strength=0.26),
         "lining": create_fleece_material("Mat_Hoodie_Lining", colors["lining"], clamp(rough + 0.02, 0.2, 1.0)),
         "pocket": create_fleece_material("Mat_Hoodie_Pocket", colors["pocket"], rough),
@@ -1786,14 +1919,14 @@ def main():
     }
 
     # Build 3D Hoodie Components
-    torso, neck_liner = build_torso(col_hoodie, mats, detail_scale)
-    waist_rib = build_waist_rib(col_hoodie, mats, detail_scale)
-    pocket, pocket_inner = build_kangaroo_pocket(col_hoodie, mats, detail_scale)
-    sleeve_r, cuff_r, anchor_r = build_sleeve_and_cuff(-1, col_hoodie, mats, detail_scale)
-    sleeve_l, cuff_l, anchor_l = build_sleeve_and_cuff(1, col_hoodie, mats, detail_scale)
-    hood_down_objs = build_hood_down(col_hood_down, mats, detail_scale)
-    hood_up_objs = build_hood_up(col_hood_up, mats, detail_scale)
-    hardware_objs = build_drawstrings_and_hardware(col_hoodie, mats)
+    torso, neck_liner = build_torso(col_hoodie, mats, dcfg)
+    waist_rib = build_waist_rib(col_hoodie, mats, dcfg)
+    pocket, pocket_inner = build_kangaroo_pocket(col_hoodie, mats, dcfg)
+    sleeve_r, cuff_r, anchor_r = build_sleeve_and_cuff(-1, col_hoodie, mats, dcfg)
+    sleeve_l, cuff_l, anchor_l = build_sleeve_and_cuff(1, col_hoodie, mats, dcfg)
+    hood_down_objs = build_hood_down(col_hood_down, mats, dcfg)
+    hood_up_objs = build_hood_up(col_hood_up, mats, dcfg)
+    hardware_objs = build_drawstrings_and_hardware(col_hoodie, mats, dcfg)
 
     # Optional Roblox Layered Clothing Cages (Hoodie_InnerCage & Hoodie_OuterCage)
     col_cages = None
@@ -1821,20 +1954,35 @@ def main():
             skin_targets.extend(list(col_mannequin.all_objects))
         apply_r15_skinning(arm_obj, skin_targets, CONFIG["WEIGHT_SMOOTHNESS"])
 
-    # Apply smooth Subdivision Surface polish AFTER Armature so bent elbows/shoulders subdivide smoothly
-    subsurf_targets = [
-        torso, waist_rib, pocket, sleeve_r, cuff_r, sleeve_l, cuff_l,
-        *hood_down_objs, *hood_up_objs,
-    ]
-    for obj in subsurf_targets:
-        add_subsurf_modifier(obj, sub_vp, sub_rn)
+    # In UGC_4K mode: join active visible hoodie parts into ONE single `Roblox_Hoodie_UGC` mesh!
+    # (Inactive hood state stays cleanly tucked & hidden in its alternate collection.)
+    active_hood_objs = hood_up_objs if hood_up else hood_down_objs
+    inactive_col = col_hood_down if hood_up else col_hood_up
 
-    # Toggle visibility between Hood Down & Hood Up collections (and optional Cage overlay)
-    hood_up = bool(CONFIG["HOOD_UP_DEFAULT"])
-    col_hood_down.hide_viewport = hood_up
-    col_hood_down.hide_render = hood_up
-    col_hood_up.hide_viewport = not hood_up
-    col_hood_up.hide_render = not hood_up
+    if dcfg["join_single_mesh"]:
+        active_parts = [
+            torso, neck_liner, waist_rib, pocket, pocket_inner,
+            sleeve_r, cuff_r, sleeve_l, cuff_l,
+            *active_hood_objs, *hardware_objs,
+        ]
+        ugc_mesh = join_hoodie_into_single_ugc_mesh(active_parts, "Roblox_Hoodie_UGC", col_hoodie, arm_obj)
+        inactive_col.hide_viewport = True
+        inactive_col.hide_render = True
+        tri_count = count_triangulated_faces(ugc_mesh) if ugc_mesh else 0
+        print(f"[Roblox Hoodie] Mode=UGC_4K | Single Mesh 'Roblox_Hoodie_UGC' = {tri_count} triangles (Roblox limit: 4,000)")
+    else:
+        # Studio HD: keep modular parts + apply smooth Subdivision Surface polish AFTER Armature
+        subsurf_targets = [
+            torso, waist_rib, pocket, sleeve_r, cuff_r, sleeve_l, cuff_l,
+            *hood_down_objs, *hood_up_objs,
+        ]
+        for obj in subsurf_targets:
+            add_subsurf_modifier(obj, sub_vp, sub_rn)
+        col_hood_down.hide_viewport = hood_up
+        col_hood_down.hide_render = hood_up
+        col_hood_up.hide_viewport = not hood_up
+        col_hood_up.hide_render = not hood_up
+        print("[Roblox Hoodie] Mode=STUDIO_HD | Modular Subsurf hoodie generated.")
 
     if col_cages is not None:
         show_cages = bool(CONFIG["SHOW_CAGES_BY_DEFAULT"])
@@ -1847,7 +1995,7 @@ def main():
         setup_studio_scene(col_studio)
 
     # Optional Smart UV Project for custom edits (Torso/Sleeves already have clean seam UVs)
-    if CONFIG["SMART_UV_AUX_PARTS"]:
+    if CONFIG["SMART_UV_AUX_PARTS"] and not dcfg["join_single_mesh"]:
         for obj in (pocket, *hood_down_objs, *hood_up_objs):
             bpy.ops.object.select_all(action="DESELECT")
             obj.select_set(True)
@@ -1865,9 +2013,9 @@ def main():
 
     # -------------------------------------------------------------------------
     # QUICK MANUAL EXPORT EXAMPLES (Uncomment to export immediately on run):
-    #   export_roblox_glb(r"C:\Projact\roblox-3d-hoodie\roblox_hoodie_rigged.glb", col_hoodie)
+    #   export_roblox_glb(r"C:\Projact\roblox-3d-hoodie\roblox_hoodie_ugc4k.glb", col_hoodie)
     #   export_roblox_glb(r"C:\Projact\roblox-3d-hoodie\roblox_hoodie_layered.glb", col_hoodie, col_cages)
-    #   export_roblox_fbx(r"C:\Projact\roblox-3d-hoodie\roblox_hoodie_rigged.fbx", col_hoodie)
+    #   export_roblox_fbx(r"C:\Projact\roblox-3d-hoodie\roblox_hoodie_ugc4k.fbx", col_hoodie)
     # -------------------------------------------------------------------------
     print("[Roblox Hoodie] Generation complete! Select Roblox_R15_Armature -> Pose Mode to test arm/torso bending.")
 

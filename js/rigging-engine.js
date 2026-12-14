@@ -1249,20 +1249,202 @@ export function createHoodieRig(THREE, hoodieAsset, options = {}) {
     return jointMarkers[boneName] || null;
   }
 
+  function isVisibleInTree(node, stopAt) {
+    let cur = node;
+    while (cur && cur !== stopAt) {
+      if (!cur.visible) return false;
+      cur = cur.parent;
+    }
+    return true;
+  }
+
+  /**
+   * Merges all currently visible hoodie meshes into ONE single Mesh or SkinnedMesh
+   * (`Roblox_Hoodie_UGC`) with deduplicated material slots, exact UVs, normals,
+   * and (when includeRig is true) preserved R15 skinIndex / skinWeight attributes.
+   * Deliberately omits any temporary heatmap vertex `color` attribute (`COLOR_0`).
+   */
+  function buildMergedHoodieMesh(includeRig) {
+    const visibleMeshes = [];
+    hoodieGroup.traverse((obj) => {
+      if (obj.isMesh && isVisibleInTree(obj, hoodieGroup)) {
+        visibleMeshes.push(obj);
+      }
+    });
+
+    const mergedMaterials = [];
+    const matToSlot = new Map();
+    const slotBuckets = [];
+
+    function getMatSlot(mat) {
+      if (matToSlot.has(mat)) return matToSlot.get(mat);
+      const slot = mergedMaterials.length;
+      mergedMaterials.push(mat);
+      matToSlot.set(mat, slot);
+      slotBuckets.push([]);
+      return slot;
+    }
+
+    // Count total vertices upfront for compact single-allocation typed arrays
+    let totalVerts = 0;
+    for (let m = 0; m < visibleMeshes.length; m++) {
+      const posAttr = visibleMeshes[m].geometry && visibleMeshes[m].geometry.attributes.position;
+      if (posAttr) totalVerts += posAttr.count;
+    }
+
+    const positions = new Float32Array(totalVerts * 3);
+    const normals = new Float32Array(totalVerts * 3);
+    const uvs = new Float32Array(totalVerts * 2);
+    const skinIndices = includeRig ? new Uint16Array(totalVerts * 4) : null;
+    const skinWeights = includeRig ? new Float32Array(totalVerts * 4) : null;
+
+    let vertOffset = 0;
+
+    for (let m = 0; m < visibleMeshes.length; m++) {
+      const mesh = visibleMeshes[m];
+      const geo = mesh.geometry;
+      const posAttr = geo && geo.attributes.position;
+      if (!posAttr || posAttr.count === 0) continue;
+
+      const vCount = posAttr.count;
+      const nrmAttr = geo.attributes.normal;
+      const uvAttr = geo.attributes.uv;
+      const siAttr = includeRig ? geo.attributes.skinIndex : null;
+      const swAttr = includeRig ? geo.attributes.skinWeight : null;
+
+      for (let i = 0; i < vCount; i++) {
+        const dst3 = (vertOffset + i) * 3;
+        positions[dst3] = posAttr.getX(i);
+        positions[dst3 + 1] = posAttr.getY(i);
+        positions[dst3 + 2] = posAttr.getZ(i);
+
+        if (nrmAttr) {
+          normals[dst3] = nrmAttr.getX(i);
+          normals[dst3 + 1] = nrmAttr.getY(i);
+          normals[dst3 + 2] = nrmAttr.getZ(i);
+        } else {
+          normals[dst3] = 0;
+          normals[dst3 + 1] = 1;
+          normals[dst3 + 2] = 0;
+        }
+
+        const dst2 = (vertOffset + i) * 2;
+        if (uvAttr) {
+          uvs[dst2] = uvAttr.getX(i);
+          uvs[dst2 + 1] = uvAttr.getY(i);
+        } else {
+          uvs[dst2] = 0;
+          uvs[dst2 + 1] = 0;
+        }
+
+        if (includeRig) {
+          const dst4 = (vertOffset + i) * 4;
+          if (siAttr && swAttr) {
+            const src4 = i * 4;
+            skinIndices[dst4] = siAttr.array[src4];
+            skinIndices[dst4 + 1] = siAttr.array[src4 + 1];
+            skinIndices[dst4 + 2] = siAttr.array[src4 + 2];
+            skinIndices[dst4 + 3] = siAttr.array[src4 + 3];
+            skinWeights[dst4] = swAttr.array[src4];
+            skinWeights[dst4 + 1] = swAttr.array[src4 + 1];
+            skinWeights[dst4 + 2] = swAttr.array[src4 + 2];
+            skinWeights[dst4 + 3] = swAttr.array[src4 + 3];
+          } else {
+            skinIndices[dst4] = BONE_INDEX.UpperTorso;
+            skinWeights[dst4] = 1.0;
+          }
+        }
+      }
+
+      // Collect triangle indices into deduplicated per-material buckets
+      const indexAttr = geo.index;
+      const rawIdxArr = indexAttr ? indexAttr.array : null;
+      const totalIdxCount = rawIdxArr ? rawIdxArr.length : vCount;
+      const groups =
+        Array.isArray(geo.groups) && geo.groups.length > 0
+          ? geo.groups
+          : [{ start: 0, count: totalIdxCount, materialIndex: 0 }];
+
+      for (let g = 0; g < groups.length; g++) {
+        const grp = groups[g];
+        const mat = Array.isArray(mesh.material)
+          ? mesh.material[grp.materialIndex] || mesh.material[0]
+          : mesh.material;
+        const slot = getMatSlot(mat);
+        const bucket = slotBuckets[slot];
+        const end = Math.min(totalIdxCount, grp.start + grp.count);
+        for (let k = grp.start; k < end; k++) {
+          const localVert = rawIdxArr ? rawIdxArr[k] : k;
+          bucket.push(localVert + vertOffset);
+        }
+      }
+
+      vertOffset += vCount;
+    }
+
+    // Flatten per-material buckets into one contiguous index buffer with clean material groups
+    let totalIndexCount = 0;
+    for (let s = 0; s < slotBuckets.length; s++) totalIndexCount += slotBuckets[s].length;
+
+    const mergedIndexArray =
+      totalVerts <= 65535
+        ? new Uint16Array(totalIndexCount)
+        : new Uint32Array(totalIndexCount);
+
+    const mergedGeo = new THREE.BufferGeometry();
+    mergedGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    mergedGeo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    mergedGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    if (includeRig) {
+      mergedGeo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+      mergedGeo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+    }
+
+    let cursor = 0;
+    for (let s = 0; s < slotBuckets.length; s++) {
+      const bucket = slotBuckets[s];
+      if (bucket.length === 0) continue;
+      mergedIndexArray.set(bucket, cursor);
+      mergedGeo.addGroup(cursor, bucket.length, s);
+      cursor += bucket.length;
+    }
+
+    mergedGeo.setIndex(new THREE.BufferAttribute(mergedIndexArray, 1));
+    mergedGeo.computeBoundingBox();
+    mergedGeo.computeBoundingSphere();
+
+    const finalMat = mergedMaterials.length === 1 ? mergedMaterials[0] : mergedMaterials;
+    let mergedMesh;
+    if (includeRig) {
+      mergedMesh = new THREE.SkinnedMesh(mergedGeo, finalMat);
+      mergedMesh.frustumCulled = false;
+      mergedMesh.bind(skeleton, identityBindMatrix);
+    } else {
+      mergedMesh = new THREE.Mesh(mergedGeo, finalMat);
+    }
+    mergedMesh.name = 'Roblox_Hoodie_UGC';
+    mergedMesh.castShadow = true;
+    mergedMesh.receiveShadow = true;
+
+    return { mesh: mergedMesh, geometry: mergedGeo };
+  }
+
   /**
    * Prepares a clean Bind-Pose hierarchy for GLTFExporter / OBJExporter.
    *   - includeRig: true  -> exports real SkinnedMeshes + live R15 Bone hierarchy (glTF `skins`!)
    *   - includeRig: false -> exports plain static Mesh clones (no `skins`)
+   *   - mergeSingleMesh: true -> merges all visible hoodie meshes into ONE `Roblox_Hoodie_UGC` mesh!
    *   - includeCage: true -> includes Hoodie_InnerCage & Hoodie_OuterCage
    *   - includeMannequin: true -> includes stylized R15 mannequin
-   * Always restores real PBR materials (never heatmap), excludes debug gizmos,
-   * includes only the active visible hood state, and restores live pose in cleanup().
+   * Always restores real PBR materials (never heatmap), strips leftover COLOR_0,
+   * excludes debug gizmos, includes only the active visible hood state, and restores live pose in cleanup().
    */
   function prepareForExport(exportOpts = {}) {
     const {
       includeRig = true,
       includeCage = false,
       includeMannequin = false,
+      mergeSingleMesh = false,
     } = exportOpts || {};
 
     const exportSkinned = Boolean(includeRig) && rigEnabled;
@@ -1272,16 +1454,25 @@ export function createHoodieRig(THREE, hoodieAsset, options = {}) {
     const savedShowBones = skeletonHelper.visible;
     const savedShowCage = cageGroup.visible;
     const savedShowMannequin = mannequinGroup.visible;
+    const savedHoodieVisible = hoodieGroup.visible;
     const savedPose = activePose;
     const savedManual = {};
     for (const def of R15_BONE_DEFINITIONS) {
       savedManual[def.name] = { ...manualRotations[def.name] };
     }
 
-    // Temporarily disable heatmap so PBR materials export cleanly
+    // Temporarily disable heatmap so real PBR materials export cleanly
     if (savedHeatmap) {
       heatmapEnabled = false;
       refreshHeatmap();
+    }
+
+    // Strip any leftover temporary heatmap vertex color attributes so glTF never writes tinted COLOR_0
+    for (let i = 0; i < hoodieSkinnedMeshes.length; i++) {
+      const geo = hoodieSkinnedMeshes[i].geometry;
+      if (geo && geo.attributes.color) {
+        geo.deleteAttribute('color');
+      }
     }
 
     // Snap skeleton cleanly to Bind Pose
@@ -1289,16 +1480,29 @@ export function createHoodieRig(THREE, hoodieAsset, options = {}) {
     skeleton.update();
 
     if (exportSkinned) {
-      // Hide visual debug gizmos; keep real R15 bones + active hoodie meshes visible!
       skeletonHelper.visible = false;
       jointMarkersGroup.visible = false;
       cageGroup.visible = Boolean(includeCage);
       mannequinGroup.visible = Boolean(includeMannequin);
+
+      let mergedResult = null;
+      if (mergeSingleMesh) {
+        mergedResult = buildMergedHoodieMesh(true);
+        hoodieGroup.visible = false;
+        root.add(mergedResult.mesh);
+      }
+
       root.updateMatrixWorld(true);
+      skeleton.update();
 
       return {
         object: root,
         cleanup() {
+          if (mergedResult) {
+            root.remove(mergedResult.mesh);
+            mergedResult.geometry.dispose();
+          }
+          hoodieGroup.visible = savedHoodieVisible;
           skeletonHelper.visible = savedShowBones;
           jointMarkersGroup.visible = savedShowBones;
           cageGroup.visible = savedShowCage;
@@ -1314,19 +1518,10 @@ export function createHoodieRig(THREE, hoodieAsset, options = {}) {
       };
     }
 
-    // Static (unrigged) export: build a clean Group of plain static Meshes in Bind Pose
+    // Static (unrigged) export: build a clean Group of plain static Mesh(es) in Bind Pose
     const staticGroup = new THREE.Group();
     staticGroup.name = 'RobloxHoodieStaticExport';
     const tempGeos = [];
-
-    function isVisibleInTree(node, stopAt) {
-      let cur = node;
-      while (cur && cur !== stopAt) {
-        if (!cur.visible) return false;
-        cur = cur.parent;
-      }
-      return true;
-    }
 
     function appendStaticFrom(sourceGroup) {
       if (!sourceGroup) return;
@@ -1335,11 +1530,9 @@ export function createHoodieRig(THREE, hoodieAsset, options = {}) {
         if (!obj.isMesh) return;
         if (!isVisibleInTree(obj, sourceGroup)) return;
         const geo = obj.geometry.clone();
-        // Strip skinning attributes for a pure static mesh
         if (geo.attributes.skinIndex) geo.deleteAttribute('skinIndex');
         if (geo.attributes.skinWeight) geo.deleteAttribute('skinWeight');
         if (geo.attributes.color) geo.deleteAttribute('color');
-        // Bake transform relative to root for non-skinned static meshes (e.g. mannequin legs)
         const rel = invRootMatrix.clone().multiply(obj.matrixWorld);
         geo.applyMatrix4(rel);
         tempGeos.push(geo);
@@ -1350,7 +1543,13 @@ export function createHoodieRig(THREE, hoodieAsset, options = {}) {
       });
     }
 
-    appendStaticFrom(hoodieGroup);
+    if (mergeSingleMesh) {
+      const mergedStatic = buildMergedHoodieMesh(false);
+      tempGeos.push(mergedStatic.geometry);
+      staticGroup.add(mergedStatic.mesh);
+    } else {
+      appendStaticFrom(hoodieGroup);
+    }
     if (includeCage) appendStaticFrom(cageGroup);
     if (includeMannequin) appendStaticFrom(mannequinGroup);
 

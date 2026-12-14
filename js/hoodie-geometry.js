@@ -13,6 +13,7 @@
  */
 
 const DEFAULT_OPTIONS = {
+  detailLevel: 'ugc',
   hoodUp: false,
   showMannequin: true,
   wireframe: false,
@@ -23,6 +24,86 @@ const DEFAULT_OPTIONS = {
   liningColor: '#27272a',
   drawstringColor: '#e4e4e7',
   pocketColor: '#18181b',
+};
+
+const DETAIL_PRESETS = {
+  // Strictly <= 3,800 triangles for active visible hoodie (both Hood Down & Hood Up!)
+  // complying with Roblox Marketplace UGC's 4,000-triangle hard cap while keeping sculpted silhouettes.
+  ugc: {
+    torsoNu: 14,
+    torsoNv: 12,
+    neckNu: 14,
+    neckNv: 2,
+    waistNu: 24,
+    waistNv: 5,
+    waistFlutes: 0,
+    pocketNu: 12,
+    pocketNv: 7,
+    pocketInnerNu: 4,
+    pocketInnerNv: 3,
+    sleeveNu: 13,
+    sleeveNv: 14,
+    cuffNu: 13,
+    cuffNv: 4,
+    cuffFlutes: 0,
+    hoodDownCollarNu: 18,
+    hoodDownCollarNv: 6,
+    hoodDownDrapeNu: 16,
+    hoodDownDrapeNv: 13,
+    hoodUpNu: 18,
+    hoodUpOuter: 7,
+    hoodUpRim: 3,
+    hoodUpInner: 6,
+    hoodUpSkirtNu: 16,
+    hoodUpSkirtNv: 3,
+    grommetRadial: 4,
+    grommetTubular: 10,
+    grommetHoleSegs: 6,
+    cordTubular: 11,
+    cordRadial: 6,
+    agletRadial: 8,
+    agletCapW: 6,
+    agletCapH: 3,
+    includeStitches: false,
+  },
+  // High-poly Studio HD (~30K visible hoodie triangles) for ultra-close showcase renders
+  hd: {
+    torsoNu: 44,
+    torsoNv: 34,
+    neckNu: 44,
+    neckNv: 8,
+    waistNu: 96,
+    waistNv: 16,
+    waistFlutes: 56,
+    pocketNu: 36,
+    pocketNv: 22,
+    pocketInnerNu: 18,
+    pocketInnerNv: 12,
+    sleeveNu: 36,
+    sleeveNv: 38,
+    cuffNu: 48,
+    cuffNv: 14,
+    cuffFlutes: 28,
+    hoodDownCollarNu: 56,
+    hoodDownCollarNv: 16,
+    hoodDownDrapeNu: 52,
+    hoodDownDrapeNv: 36,
+    hoodUpNu: 56,
+    hoodUpOuter: 22,
+    hoodUpRim: 6,
+    hoodUpInner: 16,
+    hoodUpSkirtNu: 48,
+    hoodUpSkirtNv: 10,
+    grommetRadial: 10,
+    grommetTubular: 22,
+    grommetHoleSegs: 16,
+    cordTubular: 32,
+    cordRadial: 10,
+    agletRadial: 14,
+    agletCapW: 12,
+    agletCapH: 8,
+    includeStitches: true,
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -277,9 +358,9 @@ export function evalTorsoSurface(theta, v) {
  *   Group 1 (material 1 = backPanel):  Back half (-Z),  u ∈ [0, 1] left-to-right when viewed from -Z, v ∈ [0, 1] bottom-to-top
  * Analytical normals are shared across the left/right side seams so lighting is completely continuous.
  */
-function buildTorsoGeometry(THREE) {
-  const nu = 44;
-  const nv = 34;
+function buildTorsoGeometry(THREE, cfg) {
+  const nu = cfg.torsoNu;
+  const nv = cfg.torsoNv;
   const halfVerts = (nu + 1) * (nv + 1);
   const totalVerts = halfVerts * 2;
 
@@ -399,9 +480,9 @@ function buildTorsoGeometry(THREE) {
  * Builds an inner collar throat liner descending slightly inside the torso neckline
  * so looking into the neck never exposes empty backfaces.
  */
-function buildNeckLinerGeometry(THREE) {
-  const nu = 44;
-  const nv = 8;
+function buildNeckLinerGeometry(THREE, cfg) {
+  const nu = cfg.neckNu;
+  const nv = cfg.neckNv;
   return buildParametricGrid(
     THREE,
     nu,
@@ -428,10 +509,10 @@ function buildNeckLinerGeometry(THREE) {
 // Waist Ribbed Hem (With Genuine 3D Vertical Fluting & Rolled Inner Return)
 // ---------------------------------------------------------------------------
 
-function buildWaistRibGeometry(THREE) {
-  const nu = 96; // High angular resolution for crisp 3D knit ribs
-  const nv = 16;
-  const ribCount = 56;
+function buildWaistRibGeometry(THREE, cfg) {
+  const nu = cfg.waistNu;
+  const nv = cfg.waistNv;
+  const ribCount = cfg.waistFlutes;
 
   // Profile curves smoothly from inner rolled return → bottom edge → outer fluted rib → waist tuck
   return buildParametricGrid(
@@ -463,7 +544,7 @@ function buildWaistRibGeometry(THREE) {
       }
 
       const se = superellipse(theta, a, b, 2.68);
-      const flute = Math.cos(theta * ribCount) * fluteAmp;
+      const flute = ribCount > 0 ? Math.cos(theta * ribCount) * fluteAmp : 0;
       const r = Math.hypot(se.x, se.z) || 1;
 
       return {
@@ -511,7 +592,7 @@ function pocketHalfWidth(v) {
   return lerp(0.264, 0.168, slant);
 }
 
-function buildKangarooPocketGroup(THREE, pocketMat, interiorMat, stitchMat) {
+function buildKangarooPocketGroup(THREE, pocketMat, interiorMat, stitchMat, cfg) {
   const group = new THREE.Group();
   group.name = 'Hoodie_KangarooPocketGroup';
 
@@ -519,8 +600,8 @@ function buildKangarooPocketGroup(THREE, pocketMat, interiorMat, stitchMat) {
   const vTorsoMax = 0.332; // y ≈ 1.211 (clears front graphic safe zone v >= 0.341 completely!)
 
   // --- 1. Sculpted Outer Pouch Shell with Rolled Opening Lips ---
-  const nu = 36;
-  const nv = 22;
+  const nu = cfg.pocketNu;
+  const nv = cfg.pocketNv;
 
   const pouchGeo = buildParametricGrid(
     THREE,
@@ -594,8 +675,8 @@ function buildKangarooPocketGroup(THREE, pocketMat, interiorMat, stitchMat) {
   // --- 2. Recessed Shadowed Interior Backing (Gives True 3D Depth Inside Hand Openings) ---
   const interiorGeo = buildParametricGrid(
     THREE,
-    18,
-    12,
+    cfg.pocketInnerNu,
+    cfg.pocketInnerNv,
     (i, j, nU, nV) => {
       const uSigned = (i / nU) * 2 - 1;
       const vf = lerp(0.06, 0.95, j / nV);
@@ -619,43 +700,45 @@ function buildKangarooPocketGroup(THREE, pocketMat, interiorMat, stitchMat) {
   interiorMesh.receiveShadow = true;
   group.add(interiorMesh);
 
-  // --- 3. Sculpted Top-Stitched Pocket Seam & Entry Hem Trims ---
-  function makePocketStitch(pts, name, radius = 0.0028) {
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const geo = new THREE.TubeGeometry(curve, 24, radius, 6, false);
-    const mesh = new THREE.Mesh(geo, stitchMat);
-    mesh.name = name;
-    mesh.castShadow = false;
-    mesh.receiveShadow = true;
-    return mesh;
-  }
-
-  // Top horizontal stitch bar
-  const topPts = [];
-  for (let k = 0; k <= 12; k++) {
-    const uSigned = (k / 12) * 2 - 1;
-    const hw = pocketHalfWidth(0.95);
-    const { pt, nrm } = sampleFrontTorsoAtX(uSigned * hw * 0.98, lerp(vTorsoMin, vTorsoMax, 0.95));
-    topPts.push(new THREE.Vector3(pt.x + nrm.nx * 0.011, pt.y + nrm.ny * 0.011, pt.z + nrm.nz * 0.011));
-  }
-  group.add(makePocketStitch(topPts, 'Hoodie_PocketStitch_Top'));
-
-  // Angled left & right pocket entry binding ribs
-  for (const side of [-1, 1]) {
-    const entryPts = [];
-    for (let k = 0; k <= 14; k++) {
-      const vf = lerp(0.18, 0.95, k / 14);
-      const hw = pocketHalfWidth(vf) * 0.975;
-      const vTorso = lerp(vTorsoMin, vTorsoMax, vf);
-      const { pt, nrm } = sampleFrontTorsoAtX(side * hw, vTorso);
-      const openF = smoothstep(0.16, 0.34, vf) * (1 - smoothstep(0.90, 1.0, vf));
-      const vertEnv = Math.sin(vf * Math.PI);
-      const off = 0.036 * Math.pow(vertEnv, 0.62) * 0.62 + 0.022 * openF + 0.0018;
-      entryPts.push(new THREE.Vector3(pt.x + nrm.nx * off, pt.y + nrm.ny * off, pt.z + nrm.nz * off));
+  // --- 3. Sculpted Top-Stitched Pocket Seam & Entry Hem Trims (Studio HD only) ---
+  if (cfg.includeStitches) {
+    function makePocketStitch(pts, name, radius = 0.0028) {
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const geo = new THREE.TubeGeometry(curve, 24, radius, 6, false);
+      const mesh = new THREE.Mesh(geo, stitchMat);
+      mesh.name = name;
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      return mesh;
     }
-    group.add(
-      makePocketStitch(entryPts, side < 0 ? 'Hoodie_PocketBind_R' : 'Hoodie_PocketBind_L', 0.0036)
-    );
+
+    // Top horizontal stitch bar
+    const topPts = [];
+    for (let k = 0; k <= 12; k++) {
+      const uSigned = (k / 12) * 2 - 1;
+      const hw = pocketHalfWidth(0.95);
+      const { pt, nrm } = sampleFrontTorsoAtX(uSigned * hw * 0.98, lerp(vTorsoMin, vTorsoMax, 0.95));
+      topPts.push(new THREE.Vector3(pt.x + nrm.nx * 0.011, pt.y + nrm.ny * 0.011, pt.z + nrm.nz * 0.011));
+    }
+    group.add(makePocketStitch(topPts, 'Hoodie_PocketStitch_Top'));
+
+    // Angled left & right pocket entry binding ribs
+    for (const side of [-1, 1]) {
+      const entryPts = [];
+      for (let k = 0; k <= 14; k++) {
+        const vf = lerp(0.18, 0.95, k / 14);
+        const hw = pocketHalfWidth(vf) * 0.975;
+        const vTorso = lerp(vTorsoMin, vTorsoMax, vf);
+        const { pt, nrm } = sampleFrontTorsoAtX(side * hw, vTorso);
+        const openF = smoothstep(0.16, 0.34, vf) * (1 - smoothstep(0.90, 1.0, vf));
+        const vertEnv = Math.sin(vf * Math.PI);
+        const off = 0.036 * Math.pow(vertEnv, 0.62) * 0.62 + 0.022 * openF + 0.0018;
+        entryPts.push(new THREE.Vector3(pt.x + nrm.nx * off, pt.y + nrm.ny * off, pt.z + nrm.nz * off));
+      }
+      group.add(
+        makePocketStitch(entryPts, side < 0 ? 'Hoodie_PocketBind_R' : 'Hoodie_PocketBind_L', 0.0036)
+      );
+    }
   }
 
   return group;
@@ -690,7 +773,7 @@ function computeSleeveFrames(THREE, curve, steps) {
  * Builds one relaxed dropped-shoulder sleeve + fluted ribbed wrist cuff + shoulder stitch seam.
  * Also returns the exact cuff exit transform so the mannequin hand aligns concentrically with zero gap!
  */
-function buildSleeveAssembly(THREE, side, sleeveMat, ribMat, stitchMat) {
+function buildSleeveAssembly(THREE, side, sleeveMat, ribMat, stitchMat, cfg) {
   const isLeft = side > 0;
   const suffix = isLeft ? 'L' : 'R';
   const group = new THREE.Group();
@@ -709,8 +792,8 @@ function buildSleeveAssembly(THREE, side, sleeveMat, ribMat, stitchMat) {
   ];
 
   const sleeveCurve = new THREE.CatmullRomCurve3(controlPts, false, 'catmullrom', 0.5);
-  const nv = 38;
-  const nu = 36;
+  const nv = cfg.sleeveNv;
+  const nu = cfg.sleeveNu;
   const frames = computeSleeveFrames(THREE, sleeveCurve, nv);
 
   // For right-handed frame (N, B, T), +N points roughly +X on both arms.
@@ -798,9 +881,9 @@ function buildSleeveAssembly(THREE, side, sleeveMat, ribMat, stitchMat) {
   // --- Sculpted Ribbed Wrist Cuff (Continuing Along Exact Forearm Tangent) ---
   const endFrame = frames[frames.length - 1];
   const cuffLen = 0.098;
-  const cuffNu = 48;
-  const cuffNv = 14;
-  const cuffRibs = 28;
+  const cuffNu = cfg.cuffNu;
+  const cuffNv = cfg.cuffNv;
+  const cuffRibs = cfg.cuffFlutes;
 
   const cuffGeo = buildParametricGrid(
     THREE,
@@ -827,7 +910,7 @@ function buildSleeveAssembly(THREE, side, sleeveMat, ribMat, stitchMat) {
       }
 
       const se = superellipse(phi, rad, rad * 1.03, 2.2);
-      const flute = Math.cos(phi * cuffRibs) * fluteAmp;
+      const flute = cuffRibs > 0 ? Math.cos(phi * cuffRibs) * fluteAmp : 0;
       const rLen = Math.hypot(se.x, se.z) || 1;
       const dN = se.x + (se.x / rLen) * flute;
       const dB = se.z + (se.z / rLen) * flute;
@@ -849,27 +932,29 @@ function buildSleeveAssembly(THREE, side, sleeveMat, ribMat, stitchMat) {
   cuffMesh.receiveShadow = true;
   group.add(cuffMesh);
 
-  // --- Subtle Dropped-Shoulder Seam Stitch (flush along outer dropped shoulder join) ---
-  const seamFrameIdx = Math.round(nv * 0.30);
-  const seamFrame = frames[seamFrameIdx];
-  const seamPts = [];
-  for (let k = 0; k < 24; k++) {
-    const phi = (k / 24) * Math.PI * 2;
-    const se = superellipse(phi, 0.145, 0.156, 2.22);
-    seamPts.push(
-      new THREE.Vector3(
-        seamFrame.point.x + seamFrame.N.x * se.x + seamFrame.B.x * se.z,
-        seamFrame.point.y + seamFrame.N.y * se.x + seamFrame.B.y * se.z,
-        seamFrame.point.z + seamFrame.N.z * se.x + seamFrame.B.z * se.z
-      )
-    );
+  // --- Subtle Dropped-Shoulder Seam Stitch (Studio HD only) ---
+  if (cfg.includeStitches) {
+    const seamFrameIdx = Math.round(nv * 0.30);
+    const seamFrame = frames[seamFrameIdx];
+    const seamPts = [];
+    for (let k = 0; k < 24; k++) {
+      const phi = (k / 24) * Math.PI * 2;
+      const se = superellipse(phi, 0.145, 0.156, 2.22);
+      seamPts.push(
+        new THREE.Vector3(
+          seamFrame.point.x + seamFrame.N.x * se.x + seamFrame.B.x * se.z,
+          seamFrame.point.y + seamFrame.N.y * se.x + seamFrame.B.y * se.z,
+          seamFrame.point.z + seamFrame.N.z * se.x + seamFrame.B.z * se.z
+        )
+      );
+    }
+    const seamCurve = new THREE.CatmullRomCurve3(seamPts, true);
+    const seamGeo = new THREE.TubeGeometry(seamCurve, 32, 0.0026, 6, true);
+    const seamMesh = new THREE.Mesh(seamGeo, stitchMat);
+    seamMesh.name = `Hoodie_ShoulderSeam_${suffix}`;
+    seamMesh.receiveShadow = true;
+    group.add(seamMesh);
   }
-  const seamCurve = new THREE.CatmullRomCurve3(seamPts, true);
-  const seamGeo = new THREE.TubeGeometry(seamCurve, 32, 0.0026, 6, true);
-  const seamMesh = new THREE.Mesh(seamGeo, stitchMat);
-  seamMesh.name = `Hoodie_ShoulderSeam_${suffix}`;
-  seamMesh.receiveShadow = true;
-  group.add(seamMesh);
 
   // Exact wrist exit point & frame for Mannequin hand alignment
   const cuffExit = endFrame.point.clone().addScaledVector(endFrame.T, cuffLen);
@@ -890,13 +975,13 @@ function buildSleeveAssembly(THREE, side, sleeveMat, ribMat, stitchMat) {
 // Sculpted 3D Hood — HOOD DOWN State (Plush Multi-Folded Collar & Back Drape)
 // ---------------------------------------------------------------------------
 
-function buildHoodDownGroup(THREE, bodyMat, liningMat, stitchMat) {
+function buildHoodDownGroup(THREE, bodyMat, liningMat, stitchMat, cfg) {
   const group = new THREE.Group();
   group.name = 'Hoodie_HoodDownGroup';
 
   // --- 1. Sculpted Overlapping Collar Neckband (Cradles Neck & Bridges Torso Opening) ---
-  const collarNu = 56;
-  const collarNv = 16;
+  const collarNu = cfg.hoodDownCollarNu;
+  const collarNv = cfg.hoodDownCollarNv;
   const collarGeo = buildParametricGrid(
     THREE,
     collarNu,
@@ -938,9 +1023,9 @@ function buildHoodDownGroup(THREE, bodyMat, liningMat, stitchMat) {
     { flipWinding: false }
   );
 
-  // Split collar into outer fabric (j < 9) and inner contrasting lining (j >= 9)
+  // Split collar into outer fabric and inner contrasting lining proportionally
   const collarStride = collarNu * 6;
-  const splitRow = 9;
+  const splitRow = Math.max(1, Math.min(collarNv - 1, Math.round(collarNv * 0.56)));
   collarGeo.clearGroups();
   collarGeo.addGroup(0, splitRow * collarStride, 0);
   collarGeo.addGroup(splitRow * collarStride, (collarNv - splitRow) * collarStride, 1);
@@ -956,8 +1041,8 @@ function buildHoodDownGroup(THREE, bodyMat, liningMat, stitchMat) {
   // Compactly rests across y ∈ [1.46, 1.73] so the mid/lower back print stays 100% unobstructed!
   // Cross-section in (dr = backward -Z, dy = upward +Y) traces a clean non-self-intersecting
   // counter-clockwise thick cloth fold so every normal faces strictly outward with flipWinding: true.
-  const nu = 52;
-  const nv = 36;
+  const nu = cfg.hoodDownDrapeNu;
+  const nv = cfg.hoodDownDrapeNv;
 
   // Smooth Catmull-style piecewise profile (dr, dy) for the resting folded hood cross-section:
   //   0.00..0.18: underside tucked against upper back
@@ -1066,9 +1151,9 @@ function buildHoodDownGroup(THREE, bodyMat, liningMat, stitchMat) {
     { flipWinding: true }
   );
 
-  // Split material groups right at the top rolled hood rim crest (vf ≈ 0.72 -> row 26 of 36)
+  // Split material groups right at the top rolled hood rim crest (vf ≈ 0.72)
   const drapeStride = nu * 6;
-  const drapeSplit = 26;
+  const drapeSplit = Math.max(1, Math.min(nv - 1, Math.round(nv * 0.72)));
   drapeGeo.clearGroups();
   drapeGeo.addGroup(0, drapeSplit * drapeStride, 0); // Outer folded shell (bodyMat)
   drapeGeo.addGroup(drapeSplit * drapeStride, (nv - drapeSplit) * drapeStride, 1); // Inner lining (liningMat)
@@ -1079,21 +1164,23 @@ function buildHoodDownGroup(THREE, bodyMat, liningMat, stitchMat) {
   drapeMesh.receiveShadow = true;
   group.add(drapeMesh);
 
-  // --- 3. Sculpted Folded Rim Stitch Accent ---
-  const rimPts = [];
-  for (let k = 2; k <= 30; k++) {
-    const uf = k / 32;
-    const pt = evalHoodDownPoint(uf, 0.715);
-    rimPts.push(new THREE.Vector3(pt.x, pt.y + 0.0025, pt.z - 0.002));
+  // --- 3. Sculpted Folded Rim Stitch Accent (Studio HD only) ---
+  if (cfg.includeStitches) {
+    const rimPts = [];
+    for (let k = 2; k <= 30; k++) {
+      const uf = k / 32;
+      const pt = evalHoodDownPoint(uf, 0.715);
+      rimPts.push(new THREE.Vector3(pt.x, pt.y + 0.0025, pt.z - 0.002));
+    }
+    const rimCurve = new THREE.CatmullRomCurve3(rimPts);
+    const rimStitchMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(rimCurve, 36, 0.0028, 6, false),
+      stitchMat
+    );
+    rimStitchMesh.name = 'Hoodie_HoodDown_RimStitch';
+    rimStitchMesh.receiveShadow = true;
+    group.add(rimStitchMesh);
   }
-  const rimCurve = new THREE.CatmullRomCurve3(rimPts);
-  const rimStitchMesh = new THREE.Mesh(
-    new THREE.TubeGeometry(rimCurve, 36, 0.0028, 6, false),
-    stitchMat
-  );
-  rimStitchMesh.name = 'Hoodie_HoodDown_RimStitch';
-  rimStitchMesh.receiveShadow = true;
-  group.add(rimStitchMesh);
 
   return group;
 }
@@ -1102,7 +1189,7 @@ function buildHoodDownGroup(THREE, bodyMat, liningMat, stitchMat) {
 // Sculpted 3D Hood — HOOD UP State (Enveloping Roblox R15 Head, Zero Clipping!)
 // ---------------------------------------------------------------------------
 
-function buildHoodUpGroup(THREE, bodyMat, liningMat, stitchMat) {
+function buildHoodUpGroup(THREE, bodyMat, liningMat, stitchMat, cfg) {
   const group = new THREE.Group();
   group.name = 'Hoodie_HoodUpGroup';
 
@@ -1159,11 +1246,11 @@ function buildHoodUpGroup(THREE, bodyMat, liningMat, stitchMat) {
   //   j = 0..22:   Outer shell from back seam (t = 1) forward to front rim (t = 0)   -> material 0 (bodyMat)
   //   j = 22..28:  Thick 180° rolled front face rim (radius = 0.017)                -> material 0 (bodyMat)
   //   j = 28..44:  Inner contrasting lining from front rim (t = 0) to back (t = 1)  -> material 1 (liningMat)
-  const nu = 56;
-  const nOuter = 22;
-  const nRim = 6;
-  const nInner = 16;
-  const nv = nOuter + nRim + nInner; // 44 rows total
+  const nu = cfg.hoodUpNu;
+  const nOuter = cfg.hoodUpOuter;
+  const nRim = cfg.hoodUpRim;
+  const nInner = cfg.hoodUpInner;
+  const nv = nOuter + nRim + nInner;
   const wallThickness = 0.032;
 
   function evalHoodUpFull(uf, rowIdx) {
@@ -1225,8 +1312,8 @@ function buildHoodUpGroup(THREE, bodyMat, liningMat, stitchMat) {
   group.add(hoodMesh);
 
   // --- 2. Sculpted Collar Skirt Bridging Hood-Up Base Smoothly Onto Torso Shoulders ---
-  const skirtNu = 48;
-  const skirtNv = 10;
+  const skirtNu = cfg.hoodUpSkirtNu;
+  const skirtNv = cfg.hoodUpSkirtNv;
   const skirtGeo = buildParametricGrid(
     THREE,
     skirtNu,
@@ -1263,42 +1350,44 @@ function buildHoodUpGroup(THREE, bodyMat, liningMat, stitchMat) {
   skirtMesh.receiveShadow = true;
   group.add(skirtMesh);
 
-  // --- 3. Sculpted Top-Stitched Front Rim & Center Crown Seam Accents ---
-  const frontRimPts = [];
-  for (let k = 0; k <= 40; k++) {
-    const alpha = (k / 40) * Math.PI * 2;
-    const pt = evalHoodUpSurface(alpha, 0.075, -0.002);
-    frontRimPts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
-  }
-  const frontRimCurve = new THREE.CatmullRomCurve3(frontRimPts, true);
-  const frontRimStitch = new THREE.Mesh(
-    new THREE.TubeGeometry(frontRimCurve, 56, 0.0028, 6, true),
-    stitchMat
-  );
-  frontRimStitch.name = 'Hoodie_HoodUp_RimStitch';
-  frontRimStitch.receiveShadow = true;
-  group.add(frontRimStitch);
+  // --- 3. Sculpted Top-Stitched Front Rim & Center Crown Seam Accents (Studio HD only) ---
+  if (cfg.includeStitches) {
+    const frontRimPts = [];
+    for (let k = 0; k <= 40; k++) {
+      const alpha = (k / 40) * Math.PI * 2;
+      const pt = evalHoodUpSurface(alpha, 0.075, -0.002);
+      frontRimPts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+    }
+    const frontRimCurve = new THREE.CatmullRomCurve3(frontRimPts, true);
+    const frontRimStitch = new THREE.Mesh(
+      new THREE.TubeGeometry(frontRimCurve, 56, 0.0028, 6, true),
+      stitchMat
+    );
+    frontRimStitch.name = 'Hoodie_HoodUp_RimStitch';
+    frontRimStitch.receiveShadow = true;
+    group.add(frontRimStitch);
 
-  // Center-crown & center-back hood seam line
-  const crownSeamPts = [];
-  for (let k = 0; k <= 16; k++) {
-    const t = k / 16;
-    const pt = evalHoodUpSurface(0, t, -0.0025);
-    crownSeamPts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+    // Center-crown & center-back hood seam line
+    const crownSeamPts = [];
+    for (let k = 0; k <= 16; k++) {
+      const t = k / 16;
+      const pt = evalHoodUpSurface(0, t, -0.0025);
+      crownSeamPts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+    }
+    for (let k = 1; k <= 14; k++) {
+      const alpha = (k / 14) * Math.PI;
+      const pt = evalHoodUpSurface(alpha, 1.0, -0.0025);
+      crownSeamPts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+    }
+    const crownCurve = new THREE.CatmullRomCurve3(crownSeamPts, false);
+    const crownStitch = new THREE.Mesh(
+      new THREE.TubeGeometry(crownCurve, 44, 0.0028, 6, false),
+      stitchMat
+    );
+    crownStitch.name = 'Hoodie_HoodUp_CrownSeam';
+    crownStitch.receiveShadow = true;
+    group.add(crownStitch);
   }
-  for (let k = 1; k <= 14; k++) {
-    const alpha = (k / 14) * Math.PI;
-    const pt = evalHoodUpSurface(alpha, 1.0, -0.0025);
-    crownSeamPts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
-  }
-  const crownCurve = new THREE.CatmullRomCurve3(crownSeamPts, false);
-  const crownStitch = new THREE.Mesh(
-    new THREE.TubeGeometry(crownCurve, 44, 0.0028, 6, false),
-    stitchMat
-  );
-  crownStitch.name = 'Hoodie_HoodUp_CrownSeam';
-  crownStitch.receiveShadow = true;
-  group.add(crownStitch);
 
   return group;
 }
@@ -1307,7 +1396,7 @@ function buildHoodUpGroup(THREE, bodyMat, liningMat, stitchMat) {
 // Drawstrings, Metallic Grommet Eyelets & Cylindrical Aglet Tips
 // ---------------------------------------------------------------------------
 
-function buildDrawstringsGroup(THREE, drawstringMat, agletMat, interiorMat) {
+function buildDrawstringsGroup(THREE, drawstringMat, agletMat, interiorMat, cfg) {
   const group = new THREE.Group();
   group.name = 'Hoodie_DrawstringsGroup';
 
@@ -1323,13 +1412,16 @@ function buildDrawstringsGroup(THREE, drawstringMat, agletMat, interiorMat) {
     grommetGroup.position.set(xBase, yBase, zBase);
     grommetGroup.rotation.set(-0.22, side * 0.24, 0);
 
-    const grommetRing = new THREE.Mesh(new THREE.TorusGeometry(0.0135, 0.0042, 10, 22), agletMat);
+    const grommetRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.0135, 0.0042, cfg.grommetRadial, cfg.grommetTubular),
+      agletMat
+    );
     grommetRing.name = `Hoodie_GrommetRing_${suffix}`;
     grommetRing.castShadow = true;
     grommetRing.receiveShadow = true;
     grommetGroup.add(grommetRing);
 
-    const grommetHole = new THREE.Mesh(new THREE.CircleGeometry(0.0105, 16), interiorMat);
+    const grommetHole = new THREE.Mesh(new THREE.CircleGeometry(0.0105, cfg.grommetHoleSegs), interiorMat);
     grommetHole.name = `Hoodie_GrommetHole_${suffix}`;
     grommetHole.position.z = -0.001;
     grommetGroup.add(grommetHole);
@@ -1357,7 +1449,7 @@ function buildDrawstringsGroup(THREE, drawstringMat, agletMat, interiorMat) {
     ];
 
     const cordCurve = new THREE.CatmullRomCurve3(curvePts);
-    const cordGeo = new THREE.TubeGeometry(cordCurve, 32, 0.0076, 10, false);
+    const cordGeo = new THREE.TubeGeometry(cordCurve, cfg.cordTubular, 0.0076, cfg.cordRadial, false);
     const cordMesh = new THREE.Mesh(cordGeo, drawstringMat);
     cordMesh.name = `Hoodie_Drawstring_${suffix}`;
     cordMesh.castShadow = true;
@@ -1375,7 +1467,7 @@ function buildDrawstringsGroup(THREE, drawstringMat, agletMat, interiorMat) {
     agletGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), endTan);
 
     const agletBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0088, 0.0082, agletLen, 14),
+      new THREE.CylinderGeometry(0.0088, 0.0082, agletLen, cfg.agletRadial),
       agletMat
     );
     agletBody.name = `Hoodie_AgletBody_${suffix}`;
@@ -1383,7 +1475,10 @@ function buildDrawstringsGroup(THREE, drawstringMat, agletMat, interiorMat) {
     agletBody.receiveShadow = true;
     agletGroup.add(agletBody);
 
-    const agletCap = new THREE.Mesh(new THREE.SphereGeometry(0.0082, 12, 8), agletMat);
+    const agletCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.0082, cfg.agletCapW, cfg.agletCapH),
+      agletMat
+    );
     agletCap.name = `Hoodie_AgletCap_${suffix}`;
     agletCap.position.y = -agletLen * 0.5;
     agletCap.scale.set(1, 0.55, 1);
@@ -1739,6 +1834,9 @@ function createFabricMaterial(THREE, colorHex, roughness, extra = {}) {
  */
 export function createRobloxHoodie(THREE, textures = {}, options = {}) {
   const state = { ...DEFAULT_OPTIONS, ...(options || {}) };
+  const detailLevel = state.detailLevel === 'hd' ? 'hd' : 'ugc';
+  state.detailLevel = detailLevel;
+  const detailCfg = DETAIL_PRESETS[detailLevel];
 
   // --- 1. Create PBR Materials ---
   const leftSleeveMat = createFabricMaterial(THREE, state.sleeveColor, state.fabricRoughness);
@@ -1816,7 +1914,7 @@ export function createRobloxHoodie(THREE, textures = {}, options = {}) {
   hoodieGroup.name = 'Roblox3DHoodie';
 
   // Sculpted Torso Shell (Front Panel + Back Panel with shared analytical seam normals)
-  const torsoGeo = buildTorsoGeometry(THREE);
+  const torsoGeo = buildTorsoGeometry(THREE, detailCfg);
   torsoGeo.computeBoundingBox();
   torsoGeo.computeBoundingSphere();
   const torsoMesh = new THREE.Mesh(torsoGeo, [
@@ -1830,13 +1928,13 @@ export function createRobloxHoodie(THREE, textures = {}, options = {}) {
   hoodieGroup.add(torsoMesh);
 
   // Inner Neck Throat Liner
-  const neckLinerMesh = new THREE.Mesh(buildNeckLinerGeometry(THREE), materials.lining);
+  const neckLinerMesh = new THREE.Mesh(buildNeckLinerGeometry(THREE, detailCfg), materials.lining);
   neckLinerMesh.name = 'Hoodie_NeckLiner';
   neckLinerMesh.receiveShadow = true;
   hoodieGroup.add(neckLinerMesh);
 
   // Sculpted Fluted Waist Ribbed Hem
-  const waistRibMesh = new THREE.Mesh(buildWaistRibGeometry(THREE), materials.rib);
+  const waistRibMesh = new THREE.Mesh(buildWaistRibGeometry(THREE, detailCfg), materials.rib);
   waistRibMesh.name = 'Hoodie_WaistRib';
   waistRibMesh.castShadow = true;
   waistRibMesh.receiveShadow = true;
@@ -1847,19 +1945,20 @@ export function createRobloxHoodie(THREE, textures = {}, options = {}) {
     THREE,
     materials.pocket,
     pocketInteriorMat,
-    materials.stitch
+    materials.stitch,
+    detailCfg
   );
   hoodieGroup.add(kangarooPocket);
 
   // Left (+X) & Right (-X) Dropped-Shoulder Sleeves (independent materials!) + Ribbed Cuffs
-  const rightSleeve = buildSleeveAssembly(THREE, -1, materials.rightSleeve, materials.rib, materials.stitch);
-  const leftSleeve = buildSleeveAssembly(THREE, 1, materials.leftSleeve, materials.rib, materials.stitch);
+  const rightSleeve = buildSleeveAssembly(THREE, -1, materials.rightSleeve, materials.rib, materials.stitch, detailCfg);
+  const leftSleeve = buildSleeveAssembly(THREE, 1, materials.leftSleeve, materials.rib, materials.stitch, detailCfg);
   hoodieGroup.add(rightSleeve.group);
   hoodieGroup.add(leftSleeve.group);
 
   // Sculpted 3D Hood — BOTH Down & Up States
-  const hoodDownGroup = buildHoodDownGroup(THREE, materials.body, materials.lining, materials.stitch);
-  const hoodUpGroup = buildHoodUpGroup(THREE, materials.body, materials.lining, materials.stitch);
+  const hoodDownGroup = buildHoodDownGroup(THREE, materials.body, materials.lining, materials.stitch, detailCfg);
+  const hoodUpGroup = buildHoodUpGroup(THREE, materials.body, materials.lining, materials.stitch, detailCfg);
   hoodieGroup.add(hoodDownGroup);
   hoodieGroup.add(hoodUpGroup);
 
@@ -1868,7 +1967,8 @@ export function createRobloxHoodie(THREE, textures = {}, options = {}) {
     THREE,
     materials.drawstring,
     materials.aglet,
-    pocketInteriorMat
+    pocketInteriorMat,
+    detailCfg
   );
   hoodieGroup.add(drawstringsGroup);
 
@@ -2009,6 +2109,39 @@ export function createRobloxHoodie(THREE, textures = {}, options = {}) {
   setMannequinVisible(state.showMannequin);
   setWireframe(state.wireframe);
 
+  function countGeometryTriangles(geo) {
+    if (!geo) return 0;
+    if (geo.index) {
+      const idxCount = typeof geo.index.count === 'number' ? geo.index.count : geo.index.array.length;
+      return Math.floor(idxCount / 3);
+    }
+    if (geo.attributes && geo.attributes.position) {
+      return Math.floor(geo.attributes.position.count / 3);
+    }
+    return 0;
+  }
+
+  /**
+   * Returns exact triangle count of ONLY the currently visible hoodie meshes
+   * (excluding hidden hood state and excluding mannequin/cages/helpers).
+   */
+  function getHoodieTriangleCount() {
+    let tris = 0;
+    function walk(node) {
+      if (!node || !node.visible) return;
+      if (node.isMesh && node.geometry) {
+        tris += countGeometryTriangles(node.geometry);
+      }
+      if (node.children) {
+        for (let i = 0; i < node.children.length; i++) {
+          walk(node.children[i]);
+        }
+      }
+    }
+    walk(hoodieGroup);
+    return tris;
+  }
+
   return {
     root,
     hoodieGroup,
@@ -2016,6 +2149,8 @@ export function createRobloxHoodie(THREE, textures = {}, options = {}) {
     hoodUpGroup,
     mannequinGroup,
     materials,
+    detailLevel,
+    getHoodieTriangleCount,
     setHoodUp,
     setMannequinVisible,
     setWireframe,

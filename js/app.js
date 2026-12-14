@@ -120,6 +120,7 @@ function createInitialState() {
     customOffsetY: 0.0,
 
     hoodUp: Boolean(defaults.hoodUp),
+    detailLevel: 'ugc', // 'ugc' (<=4,000 tris) | 'hd' (~30k tris)
     showMannequin: true,
     wireframe: false,
     autoRotate: false,
@@ -140,6 +141,7 @@ function createInitialState() {
     poseElbowDeg: 0,
 
     // Export options
+    exportMergeSingleMesh: true,
     exportIncludeRig: true,
     exportIncludeCage: false,
     exportIncludeMannequin: false,
@@ -191,7 +193,10 @@ class StudioApp {
       viewportStage: document.getElementById('viewport-stage'),
       canvasHost: document.getElementById('viewport-canvas-host'),
       loader: document.getElementById('viewport-loader'),
+      brandTelemetry: document.getElementById('brand-telemetry'),
       telemetryTris: document.getElementById('telemetry-tris'),
+      telemetryBadgeText: document.getElementById('telemetry-badge-text'),
+      detailButtons: Array.from(document.querySelectorAll('[data-detail-level]')),
       toastContainer: document.getElementById('toast-container'),
       mobileScrim: document.getElementById('mobile-drawer-backdrop'),
       stickerDragBanner: document.getElementById('sticker-drag-banner'),
@@ -303,7 +308,15 @@ class StudioApp {
       valuePoseElbow: document.getElementById('value-pose-elbow'),
 
       // Export tab elements
+      ugcBudgetCard: document.getElementById('ugc-budget-card'),
+      ugcBudgetCount: document.getElementById('ugc-budget-count'),
+      ugcBudgetFill: document.getElementById('ugc-budget-fill'),
+      ugcBudgetIconPass: document.getElementById('ugc-budget-icon-pass'),
+      ugcBudgetIconWarn: document.getElementById('ugc-budget-icon-warn'),
+      ugcBudgetStatusText: document.getElementById('ugc-budget-status-text'),
+      btnExportSwitchUgc: document.getElementById('btn-export-switch-ugc'),
       exportFormatBadge: document.getElementById('export-format-badge'),
+      swExportSingleMesh: document.getElementById('sw-export-single-mesh'),
       swExportRig: document.getElementById('sw-export-rig'),
       swExportCage: document.getElementById('sw-export-cage'),
       swExportMannequin: document.getElementById('sw-export-mannequin'),
@@ -365,9 +378,50 @@ class StudioApp {
   }
 
   _updateTelemetry(stats) {
-    if (!this.dom.telemetryTris || !stats) return;
-    const tris = stats.hoodieTriangles || stats.totalTriangles || 0;
-    this.dom.telemetryTris.textContent = `${formatNumber(tris)} Tris`;
+    if (!stats) return;
+    const tris = stats.hoodieTriangles || 0;
+    const ugcPass = tris <= 4000;
+
+    if (this.dom.brandTelemetry) {
+      this.dom.brandTelemetry.classList.toggle('is-ugc-pass', ugcPass);
+      this.dom.brandTelemetry.classList.toggle('is-hd-mode', !ugcPass);
+    }
+    if (this.dom.telemetryTris) {
+      this.dom.telemetryTris.textContent = ugcPass
+        ? `${formatNumber(tris)} / 4,000 Tris`
+        : `${formatNumber(tris)} Tris`;
+    }
+    if (this.dom.telemetryBadgeText) {
+      this.dom.telemetryBadgeText.textContent = ugcPass ? 'UGC Pass' : 'Studio HD';
+    }
+
+    // Sync Export Tab UGC Triangle Budget Card
+    if (this.dom.ugcBudgetCard) {
+      this.dom.ugcBudgetCard.classList.toggle('is-over-budget', !ugcPass);
+    }
+    if (this.dom.ugcBudgetCount) {
+      this.dom.ugcBudgetCount.textContent = `${formatNumber(tris)} / 4,000 Tris`;
+    }
+    if (this.dom.ugcBudgetFill) {
+      const pct = Math.min(100, Math.max(4, (tris / 4000) * 100));
+      this.dom.ugcBudgetFill.style.width = `${pct.toFixed(1)}%`;
+    }
+    if (this.dom.ugcBudgetIconPass) {
+      this.dom.ugcBudgetIconPass.toggleAttribute('hidden', !ugcPass);
+      this.dom.ugcBudgetIconPass.style.display = ugcPass ? '' : 'none';
+    }
+    if (this.dom.ugcBudgetIconWarn) {
+      this.dom.ugcBudgetIconWarn.toggleAttribute('hidden', ugcPass);
+      this.dom.ugcBudgetIconWarn.style.display = ugcPass ? 'none' : '';
+    }
+    if (this.dom.ugcBudgetStatusText) {
+      this.dom.ugcBudgetStatusText.textContent = ugcPass
+        ? 'ผ่านเกณฑ์ Roblox UGC Marketplace'
+        : 'โหมด Studio HD · สลับเป็น UGC ≤4K ก่อนลงขาย';
+    }
+    if (this.dom.btnExportSwitchUgc) {
+      this.dom.btnExportSwitchUgc.hidden = ugcPass;
+    }
   }
 
   /**
@@ -927,6 +981,9 @@ class StudioApp {
     for (const btn of this.dom.backdropButtons) {
       btn.setAttribute('aria-checked', String(btn.dataset.backdropOpt === this.state.backdrop));
     }
+    for (const btn of this.dom.detailButtons) {
+      btn.setAttribute('aria-checked', String(btn.dataset.detailLevel === this.state.detailLevel));
+    }
   }
 
   _syncRigUI() {
@@ -1045,6 +1102,9 @@ class StudioApp {
   }
 
   _syncExportUI() {
+    if (this.dom.swExportSingleMesh) {
+      this.dom.swExportSingleMesh.setAttribute('aria-checked', String(this.state.exportMergeSingleMesh));
+    }
     if (this.dom.swExportRig) {
       this.dom.swExportRig.setAttribute('aria-checked', String(this.state.exportIncludeRig));
     }
@@ -1056,14 +1116,18 @@ class StudioApp {
     }
 
     const isRigged = this.state.exportIncludeRig;
+    const isUgc = this.state.detailLevel === 'ugc';
+    const tierPrefix = isUgc ? 'UGC ≤4K' : 'HD';
     if (this.dom.exportFormatBadge) {
-      this.dom.exportFormatBadge.textContent = isRigged ? 'Skinned R15 .GLB' : 'Static .GLB';
+      this.dom.exportFormatBadge.textContent = isRigged
+        ? `${tierPrefix} · Skinned R15 .GLB`
+        : `${tierPrefix} · Static .GLB`;
       this.dom.exportFormatBadge.classList.toggle('is-static', !isRigged);
     }
     if (this.dom.btnExportGlbLabel) {
       this.dom.btnExportGlbLabel.textContent = isRigged
-        ? 'ส่งออก Skinned R15 (.GLB)'
-        : 'ส่งออก Static 3D (.GLB)';
+        ? (isUgc ? 'ส่งออก UGC ≤4K Skinned (.GLB)' : 'ส่งออก HD Skinned R15 (.GLB)')
+        : (isUgc ? 'ส่งออก UGC ≤4K Static (.GLB)' : 'ส่งออก HD Static (.GLB)');
     }
   }
 
@@ -1358,6 +1422,12 @@ class StudioApp {
       });
     }
 
+    for (const btn of this.dom.detailButtons) {
+      btn.addEventListener('click', () => {
+        this.setDetailLevel(btn.dataset.detailLevel);
+      });
+    }
+
     this.dom.btnInspectorToggle?.addEventListener('click', () => {
       const currentlyCollapsed = this.dom.shell.classList.contains('is-inspector-collapsed');
       this._setInspectorOpen(currentlyCollapsed);
@@ -1422,6 +1492,30 @@ class StudioApp {
     this._syncViewportToggleButtons();
     if (this.viewer) {
       this.viewer.setBackdrop(mode);
+    }
+  }
+
+  setDetailLevel(level) {
+    const next = level === 'hd' ? 'hd' : 'ugc';
+    if (next === this.state.detailLevel && this.viewer) return;
+
+    this.state.detailLevel = next;
+    if (next === 'ugc') {
+      this.state.exportMergeSingleMesh = true;
+    }
+
+    this._syncViewportToggleButtons();
+    this._syncExportUI();
+
+    if (this.viewer) {
+      const stats = this.viewer.setDetailLevel(next, this.state);
+      this._updateTelemetry(stats);
+      const trisText = formatNumber(stats.hoodieTriangles);
+      if (next === 'ugc') {
+        this.showToast(`สลับเป็นโหมด Roblox UGC (${trisText} Tris · ผ่านเกณฑ์ ≤4K)`, 'success');
+      } else {
+        this.showToast(`สลับเป็นโหมด Studio HD (${trisText} Tris)`, 'info');
+      }
     }
   }
 
@@ -1897,6 +1991,15 @@ class StudioApp {
   // -------------------------------------------------------------------------
 
   _bindExportControls() {
+    this.dom.btnExportSwitchUgc?.addEventListener('click', () => {
+      this.setDetailLevel('ugc');
+    });
+
+    this.dom.swExportSingleMesh?.addEventListener('click', () => {
+      this.state.exportMergeSingleMesh = !this.state.exportMergeSingleMesh;
+      this._syncExportUI();
+    });
+
     this.dom.swExportRig?.addEventListener('click', () => {
       this.state.exportIncludeRig = !this.state.exportIncludeRig;
       this._syncExportUI();
@@ -1917,10 +2020,12 @@ class StudioApp {
       const includeRig = this.state.exportIncludeRig;
       const includeCage = this.state.exportIncludeCage;
       const includeMannequin = this.state.exportIncludeMannequin;
+      const mergeSingleMesh = this.state.exportMergeSingleMesh;
 
-      const modeTag = includeRig ? 'rigged-r15' : 'static';
+      const detailTag = this.state.detailLevel === 'ugc' ? 'ugc4k' : 'hd';
+      const modeTag = includeRig ? 'rigged' : 'static';
       const tag = slugifyFilename(this.state.presetId || this.state.graphicId);
-      const filename = `roblox-3d-hoodie-${tag}-${modeTag}.glb`;
+      const filename = `roblox-hoodie-${tag}-${detailTag}-${modeTag}.glb`;
 
       this.dom.btnExportGlb.disabled = true;
       try {
@@ -1928,10 +2033,11 @@ class StudioApp {
           includeRig,
           includeCage,
           includeMannequin,
+          mergeSingleMesh,
           filename,
         });
         const kb = Math.max(1, Math.round((res.byteLength || 0) / 1024));
-        const kindLabel = includeRig ? 'Skinned R15 .GLB' : 'Static .GLB';
+        const kindLabel = includeRig ? `${detailTag.toUpperCase()} Skinned .GLB` : `${detailTag.toUpperCase()} Static .GLB`;
         this.showToast(`ส่งออก ${kindLabel} สำเร็จ (${formatNumber(kb)} KB)`, 'success');
       } catch (err) {
         console.error('GLB export error:', err);

@@ -50,6 +50,10 @@ svg {
   flex-shrink: 0;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
@@ -317,8 +321,74 @@ svg {
   white-space: nowrap;
 }
 
+.telemetry-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--status-success);
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+  flex-shrink: 0;
+}
+
+.brand-telemetry.is-ugc-pass .telemetry-badge-text {
+  color: var(--status-success);
+  font-weight: 600;
+}
+
+.brand-telemetry.is-hd-mode .telemetry-dot {
+  background-color: #f59e0b;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.65);
+}
+
+.brand-telemetry.is-hd-mode .telemetry-badge-text {
+  color: #fbbf24;
+  font-weight: 600;
+}
+
 .telemetry-sep {
   opacity: 0.45;
+}
+
+/* Detail Level Quick Switcher (UGC <=4K vs HD 30K) */
+.detail-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+}
+
+.detail-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out),
+              box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.detail-opt:hover {
+  color: var(--text-primary);
+  background-color: rgba(255, 255, 255, 0.07);
+}
+
+.detail-opt[aria-checked="true"][data-detail-level="ugc"] {
+  background-color: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.45) inset;
+}
+
+.detail-opt[aria-checked="true"][data-detail-level="hd"] {
+  background-color: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.45) inset;
 }
 
 /* Top-Right Viewport Controls */
@@ -1712,6 +1782,111 @@ svg {
 
 .export-format-mode.is-static {
   color: var(--text-secondary);
+}
+
+/* Roblox UGC Triangle Budget Card */
+.ugc-budget-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-input);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+.ugc-budget-card.is-over-budget {
+  border-color: rgba(245, 158, 11, 0.36);
+}
+
+.ugc-budget-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ugc-budget-label {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ugc-budget-count {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--status-success);
+}
+
+.ugc-budget-card.is-over-budget .ugc-budget-count {
+  color: #fbbf24;
+}
+
+.ugc-budget-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 99px;
+  background-color: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.ugc-budget-fill {
+  height: 100%;
+  width: 78%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+  transition: width var(--dur-mid) var(--ease-out),
+              background-color var(--dur-fast) var(--ease-out);
+}
+
+.ugc-budget-card.is-over-budget .ugc-budget-fill {
+  background: linear-gradient(90deg, #d97706 0%, #fbbf24 100%);
+}
+
+.ugc-budget-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ugc-budget-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--status-success);
+}
+
+.ugc-budget-card.is-over-budget .ugc-budget-status {
+  color: #fcd34d;
+}
+
+.ugc-switch-inline-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  background-color: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  color: #6ee7b7;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.ugc-switch-inline-btn:hover {
+  background-color: rgba(16, 185, 129, 0.3);
+}
+
+.ugc-switch-inline-btn[hidden] {
+  display: none;
 }
 
 /* ==========================================================================
