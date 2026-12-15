@@ -2173,16 +2173,18 @@ svg {
 }
 
 .sticker-layer-row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
+  gap: 6px;
+  padding: 6px 7px;
   border-radius: var(--radius-md);
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out),
-              border-color var(--dur-fast) var(--ease-out);
+              border-color var(--dur-fast) var(--ease-out),
+              opacity var(--dur-fast) var(--ease-out);
 }
 
 .sticker-layer-row:hover {
@@ -2196,9 +2198,55 @@ svg {
   box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.25);
 }
 
+.sticker-layer-row.is-dragging {
+  opacity: 0.42;
+}
+
+.sticker-layer-row.is-drag-over-top::before,
+.sticker-layer-row.is-drag-over-bottom::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 99px;
+  background-color: var(--accent-bright);
+  box-shadow: 0 0 8px rgba(129, 140, 248, 0.85);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.sticker-layer-row.is-drag-over-top::before {
+  top: -4px;
+}
+
+.sticker-layer-row.is-drag-over-bottom::after {
+  bottom: -4px;
+}
+
+.sticker-drag-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 24px;
+  color: var(--text-muted);
+  cursor: grab;
+  flex-shrink: 0;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.sticker-layer-row:hover .sticker-drag-grip {
+  color: var(--text-secondary);
+}
+
+.sticker-drag-grip:active {
+  cursor: grabbing;
+}
+
 .sticker-layer-thumb {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 7px;
   background-color: var(--bg-input);
   border: 1px solid var(--border-subtle);
@@ -2213,8 +2261,8 @@ svg {
 }
 
 .sticker-layer-thumb img {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   object-fit: contain;
 }
 
@@ -2243,28 +2291,34 @@ svg {
 .sticker-layer-actions {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   flex-shrink: 0;
 }
 
 .layer-icon-btn {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--text-secondary);
   transition: background-color var(--dur-fast) var(--ease-out),
-              color var(--dur-fast) var(--ease-out);
+              color var(--dur-fast) var(--ease-out),
+              opacity var(--dur-fast) var(--ease-out);
 }
 
-.layer-icon-btn:hover {
-  background-color: rgba(255, 255, 255, 0.08);
+.layer-icon-btn:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.09);
   color: var(--text-primary);
 }
 
-.layer-icon-btn--danger:hover {
+.layer-icon-btn:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+.layer-icon-btn--danger:hover:not(:disabled) {
   background-color: var(--status-danger-soft);
   color: var(--status-danger);
 }

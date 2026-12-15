@@ -57,6 +57,9 @@ const TOAST_ICONS = {
 };
 
 const LAYER_ICONS = {
+  grip: `<svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3" r="1.2"/><circle cx="8.5" cy="3" r="1.2"/><circle cx="3.5" cy="7" r="1.2"/><circle cx="8.5" cy="7" r="1.2"/><circle cx="3.5" cy="11" r="1.2"/><circle cx="8.5" cy="11" r="1.2"/></svg>`,
+  moveUp: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>`,
+  moveDown: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`,
   duplicate: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
   trash: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`,
 };
@@ -164,6 +167,7 @@ class StudioApp {
     this.designThrottleTimer = null;
     this._lastDesignApplyTime = 0;
     this._stickerIdCounter = 1;
+    this._draggingStickerId = null;
     this._previewCache = new Map();
     this.dom = {};
   }
@@ -644,15 +648,27 @@ class StudioApp {
       return;
     }
 
-    // Show newest/top layer first in list
+    // Show topmost layer at the top of the list (Figma / Photoshop convention)
     const reversed = [...this.state.stickers].reverse();
-    for (const sticker of reversed) {
+    const total = this.state.stickers.length;
+    for (let uiIdx = 0; uiIdx < reversed.length; uiIdx++) {
+      const sticker = reversed[uiIdx];
+      const paintIdx = total - 1 - uiIdx;
+      const isTopmost = paintIdx >= total - 1;
+      const isBottommost = paintIdx <= 0;
+
       const row = document.createElement('div');
       row.className = 'sticker-layer-row';
       row.dataset.stickerId = sticker.id;
+      row.draggable = true;
       if (sticker.id === this.state.selectedStickerId) {
         row.classList.add('is-selected');
       }
+
+      const grip = document.createElement('span');
+      grip.className = 'sticker-drag-grip';
+      grip.title = 'ลากเพื่อย้ายลำดับเลเยอร์';
+      grip.innerHTML = LAYER_ICONS.grip;
 
       const thumb = document.createElement('span');
       thumb.className = 'sticker-layer-thumb';
@@ -660,11 +676,13 @@ class StudioApp {
         const img = document.createElement('img');
         img.src = this._getPresetPreview(sticker.presetId, sticker.color || '#f8fafc');
         img.alt = sticker.label || '';
+        img.draggable = false;
         thumb.appendChild(img);
       } else if (sticker.type === 'image' && sticker.imageUrl) {
         const img = document.createElement('img');
         img.src = sticker.imageUrl;
         img.alt = sticker.label || '';
+        img.draggable = false;
         thumb.appendChild(img);
       } else {
         thumb.textContent = 'T';
@@ -686,9 +704,36 @@ class StudioApp {
       const actions = document.createElement('span');
       actions.className = 'sticker-layer-actions';
 
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'layer-icon-btn';
+      upBtn.dataset.layerAction = 'up';
+      upBtn.disabled = isTopmost;
+      upBtn.title = 'เลื่อนขึ้นบน (Bring Forward)';
+      upBtn.setAttribute('aria-label', 'เลื่อนขึ้นบน');
+      upBtn.innerHTML = LAYER_ICONS.moveUp;
+      upBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.moveStickerLayer(sticker.id, 1);
+      });
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'layer-icon-btn';
+      downBtn.dataset.layerAction = 'down';
+      downBtn.disabled = isBottommost;
+      downBtn.title = 'เลื่อนลงล่าง (Send Backward)';
+      downBtn.setAttribute('aria-label', 'เลื่อนลงล่าง');
+      downBtn.innerHTML = LAYER_ICONS.moveDown;
+      downBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.moveStickerLayer(sticker.id, -1);
+      });
+
       const dupBtn = document.createElement('button');
       dupBtn.type = 'button';
       dupBtn.className = 'layer-icon-btn';
+      dupBtn.dataset.layerAction = 'duplicate';
       dupBtn.title = 'ทำซ้ำสติกเกอร์';
       dupBtn.setAttribute('aria-label', 'ทำซ้ำสติกเกอร์');
       dupBtn.innerHTML = LAYER_ICONS.duplicate;
@@ -700,6 +745,7 @@ class StudioApp {
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'layer-icon-btn layer-icon-btn--danger';
+      delBtn.dataset.layerAction = 'delete';
       delBtn.title = 'ลบสติกเกอร์';
       delBtn.setAttribute('aria-label', 'ลบสติกเกอร์');
       delBtn.innerHTML = LAYER_ICONS.trash;
@@ -708,15 +754,67 @@ class StudioApp {
         this.deleteSticker(sticker.id);
       });
 
+      actions.appendChild(upBtn);
+      actions.appendChild(downBtn);
       actions.appendChild(dupBtn);
       actions.appendChild(delBtn);
 
+      row.appendChild(grip);
       row.appendChild(thumb);
       row.appendChild(meta);
       row.appendChild(actions);
 
       row.addEventListener('click', () => {
         this.selectSticker(sticker.id, true);
+      });
+
+      // HTML5 Drag-and-Drop Reordering
+      row.addEventListener('dragstart', (e) => {
+        this._draggingStickerId = sticker.id;
+        row.classList.add('is-dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', sticker.id);
+        }
+      });
+
+      row.addEventListener('dragover', (e) => {
+        const draggedId = this._draggingStickerId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
+        if (!draggedId || draggedId === sticker.id) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+
+        const rect = row.getBoundingClientRect();
+        const isTopHalf = e.clientY < rect.top + rect.height * 0.5;
+        row.classList.toggle('is-drag-over-top', isTopHalf);
+        row.classList.toggle('is-drag-over-bottom', !isTopHalf);
+      });
+
+      row.addEventListener('dragleave', (e) => {
+        if (!row.contains(e.relatedTarget)) {
+          row.classList.remove('is-drag-over-top', 'is-drag-over-bottom');
+        }
+      });
+
+      row.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const draggedId = this._draggingStickerId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
+        const rect = row.getBoundingClientRect();
+        const position = e.clientY < rect.top + rect.height * 0.5 ? 'top' : 'bottom';
+        row.classList.remove('is-drag-over-top', 'is-drag-over-bottom');
+        this._draggingStickerId = null;
+
+        if (draggedId && draggedId !== sticker.id) {
+          this.reorderStickerByDrop(draggedId, sticker.id, position);
+        }
+      });
+
+      row.addEventListener('dragend', () => {
+        this._draggingStickerId = null;
+        row.classList.remove('is-dragging');
+        container.querySelectorAll('.sticker-layer-row').forEach((el) => {
+          el.classList.remove('is-drag-over-top', 'is-drag-over-bottom');
+        });
       });
 
       container.appendChild(row);
@@ -1352,6 +1450,45 @@ class StudioApp {
       this.viewer.focusZone(sticker.zone);
       this._syncCameraDockButtons();
     }
+  }
+
+  /**
+   * Moves a sticker layer in z-order:
+   *   delta = +1 -> Bring Forward (higher index in state.stickers, higher in UI list)
+   *   delta = -1 -> Send Backward (lower index in state.stickers, lower in UI list)
+   */
+  moveStickerLayer(stickerId, delta) {
+    const idx = this.state.stickers.findIndex((s) => s.id === stickerId);
+    if (idx === -1) return;
+    const nextIdx = idx + delta;
+    if (nextIdx < 0 || nextIdx >= this.state.stickers.length) return;
+
+    const [moved] = this.state.stickers.splice(idx, 1);
+    this.state.stickers.splice(nextIdx, 0, moved);
+    this._syncStickerStudioUI();
+    this._scheduleDesignUpdate(true);
+  }
+
+  /**
+   * Reorders stickers after HTML5 drag-and-drop in the top-to-bottom UI layer list.
+   * position: 'top' (drop above target row -> higher z-order) | 'bottom' (below -> lower z-order)
+   */
+  reorderStickerByDrop(draggedId, targetId, position = 'top') {
+    if (!draggedId || !targetId || draggedId === targetId) return;
+    const uiOrder = [...this.state.stickers].reverse();
+    const fromUiIdx = uiOrder.findIndex((s) => s.id === draggedId);
+    if (fromUiIdx === -1) return;
+
+    const [moved] = uiOrder.splice(fromUiIdx, 1);
+    const targetUiIdx = uiOrder.findIndex((s) => s.id === targetId);
+    if (targetUiIdx === -1) return;
+
+    const insertUiIdx = position === 'top' ? targetUiIdx : targetUiIdx + 1;
+    uiOrder.splice(insertUiIdx, 0, moved);
+
+    this.state.stickers = uiOrder.reverse();
+    this._syncStickerStudioUI();
+    this._scheduleDesignUpdate(true);
   }
 
   duplicateSticker(stickerId) {
