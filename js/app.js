@@ -30,6 +30,13 @@ const COLOR_KEYS = [
   'graphicColor',
 ];
 
+const MODE_PANEL_TITLES = {
+  garment: { left: 'ทรงเสื้อ & พรีเซ็ต', right: 'สีและผิวผ้า' },
+  pattern: { left: 'คลังลายผ้า & ลายสกรีน', right: 'ตั้งค่าลายผ้า' },
+  sticker: { left: 'คลังสติกเกอร์ & เลเยอร์', right: 'คุณสมบัติสติกเกอร์' },
+  rig: { left: 'โครงกระดูก & ท่าทาง', right: 'ปรับแต่งกระดูก R15' },
+};
+
 const RIG_MODE_COPY = {
   auto: 'วางโครงกระดูก Roblox R15 และคำนวณน้ำหนักผิวผ้าอัตโนมัติให้แขนและลำตัวงอตามตัวละครได้ทันที',
   manual: 'ลากแกนลูกศร 3D (Gizmo) บนข้อต่อในฉาก หรือปรับพิกัด X / Y / Z ด้านล่าง แล้วกดคำนวณน้ำหนักใหม่',
@@ -152,6 +159,12 @@ function createInitialState() {
     poseRightArmDeg: 0,
     poseElbowDeg: 0,
 
+    // Workspace UI mode
+    activeMode: 'garment', // 'garment' | 'pattern' | 'sticker' | 'rig'
+    leftPanelOpen: true,
+    rightPanelOpen: true,
+    exportModalOpen: false,
+
     // Export options
     exportMergeSingleMesh: true,
     exportIncludeRig: true,
@@ -182,7 +195,7 @@ class StudioApp {
     this._renderBoneList();
     this._renderPosePresets();
 
-    this._bindTabs();
+    this._bindModes();
     this._bindViewportControls();
     this._bindCameraControls();
     this._bindStyleControls();
@@ -193,10 +206,12 @@ class StudioApp {
     this._bindExportControls();
     this._bindKeyboardShortcuts();
 
-    if (window.innerWidth <= 920) {
-      this._setInspectorOpen(false);
+    if (window.innerWidth <= 1080) {
+      this.setLeftPanelOpen(false);
+      this.setRightPanelOpen(false);
     }
 
+    this.setActiveMode(this.state.activeMode);
     this._syncAllInputsFromState();
     this._initViewer();
   }
@@ -209,7 +224,6 @@ class StudioApp {
       loader: document.getElementById('viewport-loader'),
       brandTelemetry: document.getElementById('brand-telemetry'),
       telemetryTris: document.getElementById('telemetry-tris'),
-      telemetryBadgeText: document.getElementById('telemetry-badge-text'),
       detailButtons: Array.from(document.querySelectorAll('[data-detail-level]')),
       toastContainer: document.getElementById('toast-container'),
       mobileScrim: document.getElementById('mobile-drawer-backdrop'),
@@ -222,20 +236,18 @@ class StudioApp {
       btnAutoRotateToggle: document.getElementById('btn-autorotate-toggle'),
       btnWireframeToggle: document.getElementById('btn-wireframe-toggle'),
       btnBonesToggle: document.getElementById('btn-bones-toggle'),
-      btnInspectorToggle: document.getElementById('btn-inspector-toggle'),
-      btnInspectorClose: document.getElementById('btn-inspector-close'),
+      btnLeftPanelToggle: document.getElementById('btn-left-panel-toggle'),
+      btnRightPanelToggle: document.getElementById('btn-right-panel-toggle'),
+      leftPanelTitle: document.getElementById('left-panel-title'),
+      rightPanelTitle: document.getElementById('right-panel-title'),
       backdropButtons: Array.from(document.querySelectorAll('[data-backdrop-opt]')),
 
       cameraButtons: Array.from(document.querySelectorAll('[data-cam]')),
       btnCameraReset: document.getElementById('btn-camera-reset'),
 
-      tabButtons: Array.from(document.querySelectorAll('[data-tab]')),
-      tabPanels: {
-        style: document.getElementById('panel-style'),
-        graphics: document.getElementById('panel-graphics'),
-        rig: document.getElementById('panel-rig'),
-        export: document.getElementById('panel-export'),
-      },
+      modeButtons: Array.from(document.querySelectorAll('[data-mode]')),
+      leftPanes: Array.from(document.querySelectorAll('[data-left-pane]')),
+      rightPanes: Array.from(document.querySelectorAll('[data-right-pane]')),
 
       garmentGrid: document.getElementById('garment-grid'),
       presetGrid: document.getElementById('preset-grid'),
@@ -245,6 +257,7 @@ class StudioApp {
 
       // Basic Patterns
       patternGrid: document.getElementById('pattern-grid'),
+      patternEmptyHint: document.getElementById('pattern-empty-hint'),
       patternControls: document.getElementById('pattern-controls'),
       colorPatternColor: document.getElementById('color-patternColor'),
       hexPatternColor: document.getElementById('hex-patternColor'),
@@ -263,6 +276,7 @@ class StudioApp {
       stickerCountLabel: document.getElementById('sticker-count-label'),
       btnClearAllStickers: document.getElementById('btn-clear-all-stickers'),
       stickerLayersList: document.getElementById('sticker-layers-list'),
+      stickerEmptyState: document.getElementById('sticker-empty-state'),
       stickerEditorBox: document.getElementById('sticker-editor-box'),
       selectedStickerTitle: document.getElementById('selected-sticker-title'),
       btnStickerCenter: document.getElementById('btn-sticker-center'),
@@ -298,6 +312,7 @@ class StudioApp {
       swWeightHeatmap: document.getElementById('sw-weight-heatmap'),
       heatmapLegend: document.getElementById('heatmap-legend'),
       rigBonesSection: document.getElementById('rig-bones-section'),
+      rigPosePresetsSection: document.getElementById('rig-pose-presets-section'),
       boneListGrid: document.getElementById('bone-list-grid'),
       manualBoneControls: document.getElementById('manual-bone-controls'),
       manualSelectedBoneLabel: document.getElementById('manual-selected-bone-label'),
@@ -322,7 +337,10 @@ class StudioApp {
       inputPoseElbow: document.getElementById('input-pose-elbow'),
       valuePoseElbow: document.getElementById('value-pose-elbow'),
 
-      // Export tab elements
+      // Export Modal elements
+      exportModal: document.getElementById('export-modal'),
+      btnOpenExportModal: document.getElementById('btn-open-export-modal'),
+      btnCloseExportModal: document.getElementById('btn-close-export-modal'),
       ugcBudgetCard: document.getElementById('ugc-budget-card'),
       ugcBudgetCount: document.getElementById('ugc-budget-count'),
       ugcBudgetFill: document.getElementById('ugc-budget-fill'),
@@ -330,7 +348,6 @@ class StudioApp {
       ugcBudgetIconWarn: document.getElementById('ugc-budget-icon-warn'),
       ugcBudgetStatusText: document.getElementById('ugc-budget-status-text'),
       btnExportSwitchUgc: document.getElementById('btn-export-switch-ugc'),
-      exportFormatBadge: document.getElementById('export-format-badge'),
       swExportSingleMesh: document.getElementById('sw-export-single-mesh'),
       swExportRig: document.getElementById('sw-export-rig'),
       swExportCage: document.getElementById('sw-export-cage'),
@@ -404,10 +421,7 @@ class StudioApp {
     if (this.dom.telemetryTris) {
       this.dom.telemetryTris.textContent = ugcPass
         ? `${formatNumber(tris)} / 4,000 Tris`
-        : `${formatNumber(tris)} Tris`;
-    }
-    if (this.dom.telemetryBadgeText) {
-      this.dom.telemetryBadgeText.textContent = ugcPass ? 'UGC Pass' : 'Studio HD';
+        : `${formatNumber(tris)} Tris · HD`;
     }
 
     // Sync Export Tab UGC Triangle Budget Card
@@ -972,8 +986,12 @@ class StudioApp {
         pill.setAttribute('aria-pressed', String(pill.dataset.patternId === this.state.patternId));
       });
     }
+    const hasPattern = this.state.patternId !== 'none';
+    if (this.dom.patternEmptyHint) {
+      this.dom.patternEmptyHint.hidden = hasPattern;
+    }
     if (this.dom.patternControls) {
-      this.dom.patternControls.hidden = this.state.patternId === 'none';
+      this.dom.patternControls.hidden = !hasPattern;
     }
     if (this.dom.colorPatternColor) {
       this.dom.colorPatternColor.value = this.state.patternColor;
@@ -1020,9 +1038,11 @@ class StudioApp {
 
     if (!sticker) {
       this.dom.stickerEditorBox.hidden = true;
+      if (this.dom.stickerEmptyState) this.dom.stickerEmptyState.hidden = false;
       return;
     }
 
+    if (this.dom.stickerEmptyState) this.dom.stickerEmptyState.hidden = true;
     this.dom.stickerEditorBox.hidden = false;
 
     if (this.dom.selectedStickerTitle) {
@@ -1172,6 +1192,9 @@ class StudioApp {
     if (this.dom.rigBonesSection) {
       this.dom.rigBonesSection.classList.toggle('is-section-dimmed', isStatic);
     }
+    if (this.dom.rigPosePresetsSection) {
+      this.dom.rigPosePresetsSection.classList.toggle('is-section-dimmed', isStatic);
+    }
     if (this.dom.rigPoseSection) {
       this.dom.rigPoseSection.classList.toggle('is-section-dimmed', isStatic);
     }
@@ -1283,13 +1306,6 @@ class StudioApp {
 
     const isRigged = this.state.exportIncludeRig;
     const isUgc = this.state.detailLevel === 'ugc';
-    const tierPrefix = isUgc ? 'UGC ≤4K' : 'HD';
-    if (this.dom.exportFormatBadge) {
-      this.dom.exportFormatBadge.textContent = isRigged
-        ? `${tierPrefix} · Skinned R15 .GLB`
-        : `${tierPrefix} · Static .GLB`;
-      this.dom.exportFormatBadge.classList.toggle('is-static', !isRigged);
-    }
     if (this.dom.btnExportGlbLabel) {
       this.dom.btnExportGlbLabel.textContent = isRigged
         ? (isUgc ? 'ส่งออก UGC ≤4K Skinned (.GLB)' : 'ส่งออก HD Skinned R15 (.GLB)')
@@ -1297,13 +1313,74 @@ class StudioApp {
     }
   }
 
-  _setInspectorOpen(open) {
-    const isCollapsed = !open;
-    this.dom.shell.classList.toggle('is-inspector-collapsed', isCollapsed);
-    if (this.dom.btnInspectorToggle) {
-      this.dom.btnInspectorToggle.setAttribute('aria-expanded', String(open));
-      this.dom.btnInspectorToggle.classList.toggle('is-active', open && window.innerWidth <= 920);
+  setActiveMode(mode = 'garment') {
+    const valid = MODE_PANEL_TITLES[mode] ? mode : 'garment';
+    this.state.activeMode = valid;
+
+    for (const btn of this.dom.modeButtons) {
+      btn.setAttribute('aria-selected', String(btn.dataset.mode === valid));
     }
+    for (const pane of this.dom.leftPanes) {
+      pane.hidden = pane.dataset.leftPane !== valid;
+    }
+    for (const pane of this.dom.rightPanes) {
+      pane.hidden = pane.dataset.rightPane !== valid;
+    }
+
+    const titles = MODE_PANEL_TITLES[valid];
+    if (this.dom.leftPanelTitle) this.dom.leftPanelTitle.textContent = titles.left;
+    if (this.dom.rightPanelTitle) this.dom.rightPanelTitle.textContent = titles.right;
+  }
+
+  setLeftPanelOpen(open) {
+    const next = Boolean(open);
+    this.state.leftPanelOpen = next;
+    if (next && window.innerWidth <= 1080) {
+      this.state.rightPanelOpen = false;
+      this.dom.shell.classList.add('is-right-collapsed');
+      if (this.dom.btnRightPanelToggle) {
+        this.dom.btnRightPanelToggle.setAttribute('aria-expanded', 'false');
+      }
+    }
+    this.dom.shell.classList.toggle('is-left-collapsed', !next);
+    if (this.dom.btnLeftPanelToggle) {
+      this.dom.btnLeftPanelToggle.setAttribute('aria-expanded', String(next));
+    }
+  }
+
+  setRightPanelOpen(open) {
+    const next = Boolean(open);
+    this.state.rightPanelOpen = next;
+    if (next && window.innerWidth <= 1080) {
+      this.state.leftPanelOpen = false;
+      this.dom.shell.classList.add('is-left-collapsed');
+      if (this.dom.btnLeftPanelToggle) {
+        this.dom.btnLeftPanelToggle.setAttribute('aria-expanded', 'false');
+      }
+    }
+    this.dom.shell.classList.toggle('is-right-collapsed', !next);
+    if (this.dom.btnRightPanelToggle) {
+      this.dom.btnRightPanelToggle.setAttribute('aria-expanded', String(next));
+    }
+  }
+
+  openExportModal() {
+    if (!this.dom.exportModal) return;
+    this.state.exportModalOpen = true;
+    this.dom.exportModal.hidden = false;
+    if (this.viewer) {
+      this._updateTelemetry(this.viewer.getMeshStats());
+    }
+    this._syncExportUI();
+    window.requestAnimationFrame(() => {
+      this.dom.btnCloseExportModal?.focus();
+    });
+  }
+
+  closeExportModal() {
+    if (!this.dom.exportModal) return;
+    this.state.exportModalOpen = false;
+    this.dom.exportModal.hidden = true;
   }
 
   // -------------------------------------------------------------------------
@@ -1599,16 +1676,10 @@ class StudioApp {
   // Event Bindings
   // -------------------------------------------------------------------------
 
-  _bindTabs() {
-    for (const btn of this.dom.tabButtons) {
+  _bindModes() {
+    for (const btn of this.dom.modeButtons) {
       btn.addEventListener('click', () => {
-        const targetTab = btn.dataset.tab;
-        for (const tabBtn of this.dom.tabButtons) {
-          tabBtn.setAttribute('aria-selected', String(tabBtn === btn));
-        }
-        for (const [key, panel] of Object.entries(this.dom.tabPanels)) {
-          if (panel) panel.hidden = key !== targetTab;
-        }
+        this.setActiveMode(btn.dataset.mode);
       });
     }
   }
@@ -1633,17 +1704,17 @@ class StudioApp {
       });
     }
 
-    this.dom.btnInspectorToggle?.addEventListener('click', () => {
-      const currentlyCollapsed = this.dom.shell.classList.contains('is-inspector-collapsed');
-      this._setInspectorOpen(currentlyCollapsed);
+    this.dom.btnLeftPanelToggle?.addEventListener('click', () => {
+      this.setLeftPanelOpen(!this.state.leftPanelOpen);
     });
 
-    this.dom.btnInspectorClose?.addEventListener('click', () => {
-      this._setInspectorOpen(false);
+    this.dom.btnRightPanelToggle?.addEventListener('click', () => {
+      this.setRightPanelOpen(!this.state.rightPanelOpen);
     });
 
     this.dom.mobileScrim?.addEventListener('click', () => {
-      this._setInspectorOpen(false);
+      this.setLeftPanelOpen(false);
+      this.setRightPanelOpen(false);
     });
   }
 
@@ -2219,6 +2290,20 @@ class StudioApp {
   // -------------------------------------------------------------------------
 
   _bindExportControls() {
+    this.dom.btnOpenExportModal?.addEventListener('click', () => {
+      this.openExportModal();
+    });
+
+    this.dom.btnCloseExportModal?.addEventListener('click', () => {
+      this.closeExportModal();
+    });
+
+    this.dom.exportModal?.addEventListener('click', (event) => {
+      if (event.target === this.dom.exportModal) {
+        this.closeExportModal();
+      }
+    });
+
     this.dom.btnExportSwitchUgc?.addEventListener('click', () => {
       this.setDetailLevel('ugc');
     });
@@ -2347,6 +2432,20 @@ class StudioApp {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
       const key = event.key.toLowerCase();
+      if (key === 'escape') {
+        if (this.state.exportModalOpen) {
+          this.closeExportModal();
+          return;
+        }
+        if (this.state.stickerDragMode) {
+          this.setStickerDragMode(false);
+          return;
+        }
+        return;
+      }
+
+      if (this.state.exportModalOpen) return;
+
       if (key === '1') this.setCameraPreset('hero');
       else if (key === '2') this.setCameraPreset('front');
       else if (key === '3') this.setCameraPreset('back');
@@ -2359,9 +2458,7 @@ class StudioApp {
       else if (key === 'm') this.toggleMannequin();
       else if (key === 'w') this.toggleWireframe();
       else if (key === 'b') this.toggleShowBones();
-      else if (key === 'escape' && this.state.stickerDragMode) {
-        this.setStickerDragMode(false);
-      } else if (event.code === 'Space') {
+      else if (event.code === 'Space') {
         event.preventDefault();
         this.toggleAutoRotate();
       }

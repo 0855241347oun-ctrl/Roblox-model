@@ -26,464 +26,549 @@
 <body>
   <div id="studio-shell" class="studio-shell">
     <!-- ===================================================================
-         Left / Primary 3D Studio Viewport
+         Top Navigation Bar (52px Figma / Clo3D Studio Bar)
          =================================================================== -->
-    <main id="viewport-stage" class="viewport-stage" data-backdrop="obsidian" aria-label="3D Hoodie Studio Viewport">
-      <div id="viewport-canvas-host" class="viewport-canvas-host"></div>
-
-      <!-- Loading Curtain -->
-      <div id="viewport-loader" class="viewport-loader" role="status" aria-live="polite">
-        <div class="loader-ring" aria-hidden="true"></div>
-        <span class="loader-label">กำลังเตรียมสตูดิโอ 3D และเนื้อผ้า PBR...</span>
-      </div>
-
-      <!-- Top HUD Overlay -->
-      <header class="hud-top">
-        <!-- Top-Left Brand + Live Mesh Telemetry -->
-        <div class="hud-brand-stack">
-          <div class="brand-card hud-glass">
-            <div class="brand-mark" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M8 4.5C9.2 3.4 10.6 3 12 3s2.8.4 4 1.5l1.5 2.5 3.5 2.2-1.8 4.2-2.2-1v8.1a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 20.5v-8.1l-2.2 1L3 9.2 6.5 7 8 4.5z"/>
-                <path d="M9.5 6.8c.8.9 1.6 1.3 2.5 1.3s1.7-.4 2.5-1.3"/>
-                <path d="M9.5 15.5h5l.8 2.5H8.7l.8-2.5z"/>
-              </svg>
-            </div>
-            <div class="brand-copy">
-              <h1 class="brand-title">ROBLOX 3D HOODIE STUDIO</h1>
-              <div id="brand-telemetry" class="brand-telemetry is-ugc-pass tabular-nums">
-                <span class="telemetry-dot" aria-hidden="true"></span>
-                <span id="telemetry-tris">0 / 4,000 Tris</span>
-                <span class="telemetry-sep" aria-hidden="true">·</span>
-                <span id="telemetry-badge-text" class="telemetry-badge-text">UGC Pass</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="detail-switcher hud-glass" role="radiogroup" aria-label="ระดับความละเอียดเมช 3 มิติ">
-            <button type="button" class="detail-opt" role="radio" aria-checked="true" data-detail-level="ugc" title="โหมดผ่านเกณฑ์ Roblox UGC Marketplace (ไม่เกิน 4,000 Tris)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M20 6 9 17l-5-5"/>
-              </svg>
-              <span>UGC ≤4K</span>
-            </button>
-            <button type="button" class="detail-opt" role="radio" aria-checked="false" data-detail-level="hd" title="โหมดความละเอียดสูงสำหรับเรนเดอร์โชว์ (~30,000 Tris)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-              </svg>
-              <span>HD 30K</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Top-Right Quick Viewport Toggles & Studio Backdrop Switcher -->
-        <div class="hud-controls-bar">
-          <div class="hud-pill-group hud-glass" role="toolbar" aria-label="ตัวเลือกการแสดงผล 3 มิติ">
-            <button id="btn-hood-toggle" type="button" class="hud-toggle-btn" aria-pressed="false" title="สวมฮู้ด / ถอดฮู้ด (H)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M5 18v-5a7 7 0 0 1 14 0v5"/>
-                <path d="M8 18v-4a4 4 0 0 1 8 0v4"/>
-                <path d="M4 18h16"/>
-                <path d="M10 18v3"/>
-                <path d="M14 18v3"/>
-              </svg>
-              <span class="btn-text" id="hood-toggle-label">ฮู้ดลง</span>
-            </button>
-
-            <button id="btn-mannequin-toggle" type="button" class="hud-toggle-btn" aria-pressed="true" title="แสดง/ซ่อนหุ่น Roblox R15 (M)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="9" y="3" width="6" height="5" rx="1.6"/>
-                <path d="M7.5 10h9a1.5 1.5 0 0 1 1.5 1.5V15h-2v6h-3v-5h-2v5H8v-6H6v-3.5A1.5 1.5 0 0 1 7.5 10z"/>
-              </svg>
-              <span class="btn-text">R15</span>
-            </button>
-
-            <button id="btn-autorotate-toggle" type="button" class="hud-toggle-btn" aria-pressed="false" title="หมุนโมเดลอัตโนมัติ (Space)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
-                <polyline points="21 3 21 9 15 9"/>
-              </svg>
-              <span class="btn-text">หมุน</span>
-            </button>
-
-            <button id="btn-wireframe-toggle" type="button" class="hud-toggle-btn" aria-pressed="false" title="ตรวจสอบโครงสร้าง Wireframe (W)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/>
-                <line x1="12" y1="22" x2="12" y2="12"/>
-                <line x1="21" y1="7" x2="12" y2="12"/>
-                <line x1="3" y1="7" x2="12" y2="12"/>
-                <line x1="3" y1="17" x2="21" y2="7" opacity="0.5"/>
-              </svg>
-              <span class="btn-text">Wire</span>
-            </button>
-
-            <button id="btn-bones-toggle" type="button" class="hud-toggle-btn" aria-pressed="false" title="แสดง/ซ่อนโครงกระดูก R15 (B)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="5" r="2"/>
-                <circle cx="12" cy="12" r="1.8"/>
-                <circle cx="6" cy="11" r="1.6"/>
-                <circle cx="18" cy="11" r="1.6"/>
-                <circle cx="5" cy="18" r="1.5"/>
-                <circle cx="19" cy="18" r="1.5"/>
-                <line x1="12" y1="7" x2="12" y2="10.2"/>
-                <line x1="7.6" y1="11.2" x2="10.2" y2="11.8"/>
-                <line x1="16.4" y1="11.2" x2="13.8" y2="11.8"/>
-                <line x1="5.8" y1="12.6" x2="5.2" y2="16.5"/>
-                <line x1="18.2" y1="12.6" x2="18.8" y2="16.5"/>
-              </svg>
-              <span class="btn-text">กระดูก</span>
-            </button>
-          </div>
-
-          <div class="backdrop-switcher hud-glass" role="radiogroup" aria-label="ฉากหลังสตูดิโอ">
-            <button type="button" class="backdrop-opt" role="radio" aria-checked="true" data-backdrop-opt="obsidian" title="ฉากหลัง Obsidian">
-              <span class="backdrop-dot backdrop-dot--obsidian" aria-hidden="true"></span>
-              <span class="backdrop-label">Obsidian</span>
-            </button>
-            <button type="button" class="backdrop-opt" role="radio" aria-checked="false" data-backdrop-opt="daylight" title="ฉากหลัง Daylight">
-              <span class="backdrop-dot backdrop-dot--daylight" aria-hidden="true"></span>
-              <span class="backdrop-label">Daylight</span>
-            </button>
-            <button type="button" class="backdrop-opt" role="radio" aria-checked="false" data-backdrop-opt="neon" title="ฉากหลัง Neon">
-              <span class="backdrop-dot backdrop-dot--neon" aria-hidden="true"></span>
-              <span class="backdrop-label">Neon</span>
-            </button>
-          </div>
-
-          <div class="hud-pill-group hud-glass">
-            <button id="btn-inspector-toggle" type="button" class="hud-toggle-btn icon-only" aria-expanded="true" aria-controls="inspector-panel" title="พับ/เปิดแผงปรับแต่ง">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="4" width="18" height="16" rx="2.5"/>
-                <line x1="15" y1="4" x2="15" y2="20"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <!-- Floating 3D Sticker Drag Mode Banner -->
-      <div id="sticker-drag-banner" class="sticker-drag-banner hud-glass" role="status" aria-live="polite" hidden>
-        <svg class="sticker-drag-banner-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="5 9 2 12 5 15"/>
-          <polyline points="9 5 12 2 15 5"/>
-          <polyline points="15 19 12 22 9 19"/>
-          <polyline points="19 9 22 12 19 15"/>
-          <line x1="2" y1="12" x2="22" y2="12"/>
-          <line x1="12" y1="2" x2="12" y2="22"/>
-        </svg>
-        <span class="sticker-drag-banner-text">คลิกลากบนตัวเสื้อเพื่อย้ายสติกเกอร์ · ลากพื้นหลังเพื่อหมุนมุมกล้อง</span>
-        <button id="btn-exit-sticker-drag" type="button" class="sticker-drag-exit-btn">เสร็จสิ้น</button>
-      </div>
-
-      <!-- Bottom-Center Floating Camera Preset Bar -->
-      <nav class="hud-bottom" aria-label="มุมกล้องสตูดิโอ">
-        <div class="camera-dock hud-glass">
-          <button type="button" class="cam-btn" data-cam="hero" aria-pressed="true">
-            <span>3/4 Hero</span>
-          </button>
-          <button type="button" class="cam-btn" data-cam="front" aria-pressed="false">
-            <span>ด้านหน้า</span>
-            <span class="cam-sub">Front</span>
-          </button>
-          <button type="button" class="cam-btn" data-cam="back" aria-pressed="false">
-            <span>ด้านหลัง</span>
-            <span class="cam-sub">Back</span>
-          </button>
-          <button type="button" class="cam-btn" data-cam="side" aria-pressed="false">
-            <span>ด้านข้าง</span>
-            <span class="cam-sub">Side</span>
-          </button>
-          <button type="button" class="cam-btn" data-cam="hood" aria-pressed="false">
-            <span>ซูมฮู้ด</span>
-            <span class="cam-sub">Hood</span>
-          </button>
-          <span class="cam-divider" aria-hidden="true"></span>
-          <button id="btn-camera-reset" type="button" class="cam-reset-btn" title="รีเซ็ตมุมกล้อง (R)">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-              <path d="M3 3v5h5"/>
+    <header class="studio-topbar">
+      <!-- Left: Brand + Left Panel Collapse -->
+      <div class="topbar-left">
+        <div class="topbar-brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 4.5C9.2 3.4 10.6 3 12 3s2.8.4 4 1.5l1.5 2.5 3.5 2.2-1.8 4.2-2.2-1v8.1a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 20.5v-8.1l-2.2 1L3 9.2 6.5 7 8 4.5z"/>
+              <path d="M9.5 6.8c.8.9 1.6 1.3 2.5 1.3s1.7-.4 2.5-1.3"/>
             </svg>
-            <span class="reset-text">Reset</span>
-          </button>
+          </div>
+          <h1 class="brand-title">ROBLOX 3D STUDIO</h1>
         </div>
+
+        <span class="topbar-divider" aria-hidden="true"></span>
+
+        <button id="btn-left-panel-toggle" type="button" class="topbar-icon-btn" aria-expanded="true" aria-controls="left-panel" title="พับ/เปิดแผงคลังด้านซ้าย">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+            <line x1="9" y1="4" x2="9" y2="20"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Center: 4 Cleanly Separated Mode Tabs -->
+      <nav class="mode-nav" role="tablist" aria-label="โหมดการทำงานสตูดิโอ">
+        <button id="mode-btn-garment" type="button" class="mode-tab" role="tab" aria-selected="true" data-mode="garment">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8.5 4.2C9.6 3.2 10.8 2.8 12 2.8s2.4.4 3.5 1.4L17 6.8l3.8 2.3-1.7 4.2-2.1-.9v7.8a1.4 1.4 0 0 1-1.4 1.4H8.4A1.4 1.4 0 0 1 7 20.2v-7.8l-2.1.9-1.7-4.2L7 6.8l1.5-2.6z"/>
+          </svg>
+          <span>ทรง &amp; สี</span>
+        </button>
+
+        <button id="mode-btn-pattern" type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="pattern">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <rect x="14" y="14" width="7" height="7" rx="1"/>
+          </svg>
+          <span>ลายผ้า</span>
+        </button>
+
+        <button id="mode-btn-sticker" type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="sticker">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+          <span>สติกเกอร์</span>
+        </button>
+
+        <button id="mode-btn-rig" type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="rig">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="5" r="2"/>
+            <circle cx="12" cy="13" r="1.8"/>
+            <circle cx="5.5" cy="11.5" r="1.6"/>
+            <circle cx="18.5" cy="11.5" r="1.6"/>
+            <line x1="12" y1="7" x2="12" y2="11.2"/>
+            <line x1="7.1" y1="11.8" x2="10.2" y2="12.7"/>
+            <line x1="16.9" y1="11.8" x2="13.8" y2="12.7"/>
+            <line x1="5.5" y1="13.1" x2="5.5" y2="19"/>
+            <line x1="18.5" y1="13.1" x2="18.5" y2="19"/>
+          </svg>
+          <span>กระดูก R15</span>
+        </button>
       </nav>
 
-      <!-- Toast Notifications -->
-      <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
-    </main>
+      <!-- Right: Live UGC Telemetry + Detail Toggle + Export Modal CTA + Right Collapse -->
+      <div class="topbar-right">
+        <div class="topbar-ugc-group">
+          <div id="brand-telemetry" class="brand-telemetry is-ugc-pass tabular-nums" title="จำนวน Triangles ของตัวเสื้อ (เกณฑ์ Roblox UGC ไม่เกิน 4,000 Tris)">
+            <span class="telemetry-dot" aria-hidden="true"></span>
+            <span id="telemetry-tris">0 / 4,000 Tris</span>
+          </div>
 
-    <!-- Mobile Backdrop Scrim -->
-    <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop" aria-hidden="true"></div>
+          <span class="topbar-divider" aria-hidden="true"></span>
+
+          <div class="detail-switcher" role="radiogroup" aria-label="ระดับความละเอียดเมช 3 มิติ">
+            <button type="button" class="detail-opt" role="radio" aria-checked="true" data-detail-level="ugc" title="โหมด Roblox UGC ไม่เกิน 4,000 Tris">UGC ≤4K</button>
+            <button type="button" class="detail-opt" role="radio" aria-checked="false" data-detail-level="hd" title="โหมดความละเอียดสูง Studio HD (~30K Tris)">HD 30K</button>
+          </div>
+        </div>
+
+        <button id="btn-open-export-modal" type="button" class="topbar-export-btn" aria-haspopup="dialog" aria-controls="export-modal">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>ส่งออก</span>
+        </button>
+
+        <button id="btn-right-panel-toggle" type="button" class="topbar-icon-btn" aria-expanded="true" aria-controls="right-panel" title="พับ/เปิดแผงตั้งค่าด้านขวา">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+            <line x1="15" y1="4" x2="15" y2="20"/>
+          </svg>
+        </button>
+      </div>
+    </header>
 
     <!-- ===================================================================
-         Right Collapsible Studio Inspector Panel
+         Main 3-Column Studio Workspace
          =================================================================== -->
-    <aside id="inspector-panel" class="inspector-panel" aria-label="แผงปรับแต่งเสื้อฮู้ด">
-      <div class="inspector-header">
-        <div class="inspector-top-row">
-          <h2 class="inspector-heading">Studio Inspector</h2>
-          <button id="btn-inspector-close" type="button" class="inspector-close-btn" title="ซ่อนแผงปรับแต่ง" aria-label="ซ่อนแผงปรับแต่ง">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="13 17 18 12 13 7"/>
-              <polyline points="6 17 11 12 6 7"/>
-            </svg>
-          </button>
+    <div class="studio-workspace">
+      <!-- =================================================================
+           LEFT PANEL: Library & Layers (Context-Switched by Top Mode)
+           ================================================================= -->
+      <aside id="left-panel" class="side-panel side-panel--left" aria-label="แผงคลังและเลเยอร์">
+        <div class="panel-header-bar">
+          <h2 id="left-panel-title" class="panel-header-title">ทรงเสื้อ &amp; พรีเซ็ต</h2>
         </div>
 
-        <div class="segmented-tabs" role="tablist" aria-label="หมวดหมู่การปรับแต่ง">
-          <button id="tab-btn-style" type="button" class="seg-tab" role="tab" aria-selected="true" aria-controls="panel-style" data-tab="style">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="13.5" cy="6.5" r="1.5"/>
-              <circle cx="17.5" cy="10.5" r="1.5"/>
-              <circle cx="8.5" cy="7.5" r="1.5"/>
-              <circle cx="6.5" cy="12.5" r="1.5"/>
-              <path d="M12 2a10 10 0 0 0 0 20c1.4 0 2.5-1 2.5-2.3 0-.6-.2-1.1-.6-1.5-.4-.4-.6-.9-.6-1.5 0-1.1.9-2 2-2h2.2A4.5 4.5 0 0 0 22 10.2C22 5.7 17.5 2 12 2z"/>
-            </svg>
-            <span>สไตล์</span>
-          </button>
-
-          <button id="tab-btn-graphics" type="button" class="seg-tab" role="tab" aria-selected="false" aria-controls="panel-graphics" data-tab="graphics">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-            </svg>
-            <span>ลาย &amp; สติกเกอร์</span>
-          </button>
-
-          <button id="tab-btn-rig" type="button" class="seg-tab" role="tab" aria-selected="false" aria-controls="panel-rig" data-tab="rig">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="5" r="2"/>
-              <circle cx="12" cy="13" r="1.8"/>
-              <circle cx="5.5" cy="11.5" r="1.6"/>
-              <circle cx="18.5" cy="11.5" r="1.6"/>
-              <line x1="12" y1="7" x2="12" y2="11.2"/>
-              <line x1="7.1" y1="11.8" x2="10.2" y2="12.7"/>
-              <line x1="16.9" y1="11.8" x2="13.8" y2="12.7"/>
-              <line x1="5.5" y1="13.1" x2="5.5" y2="19"/>
-              <line x1="18.5" y1="13.1" x2="18.5" y2="19"/>
-            </svg>
-            <span>กระดูก</span>
-          </button>
-
-          <button id="tab-btn-export" type="button" class="seg-tab" role="tab" aria-selected="false" aria-controls="panel-export" data-tab="export">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="7 10 12 15 17 10"/>
-              <line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            <span>ส่งออก</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="inspector-body">
-        <!-- ===============================================================
-             TAB 1: สไตล์ (Garment Style, Presets, Colorways & Fabric Surface)
-             =============================================================== -->
-        <section id="panel-style" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-style">
-          <div class="panel-section">
-            <div class="section-header">
-              <h3 class="section-title">ทรงเสื้อ (Garment Style)</h3>
+        <div class="panel-scroll">
+          <!-- Left Pane 1: ทรง & สี -->
+          <div class="mode-pane" data-left-pane="garment">
+            <div class="panel-section">
+              <div class="section-header">
+                <h3 class="section-title">ทรงเสื้อ (Garment Style)</h3>
+              </div>
+              <div id="garment-grid" class="garment-grid"></div>
             </div>
-            <div id="garment-grid" class="garment-grid"></div>
+
+            <div class="panel-section">
+              <div class="section-header">
+                <h3 class="section-title">พรีเซ็ตสตรีทแวร์</h3>
+              </div>
+              <div id="preset-grid" class="preset-grid"></div>
+            </div>
           </div>
 
-          <div class="panel-section">
-            <div class="section-header">
-              <h3 class="section-title">พรีเซ็ตสตรีทแวร์</h3>
+          <!-- Left Pane 2: ลายผ้า -->
+          <div class="mode-pane" data-left-pane="pattern" hidden>
+            <div class="panel-section">
+              <div class="section-header">
+                <h3 class="section-title">ลายผ้าพื้นฐาน (9 ลาย)</h3>
+              </div>
+              <div id="pattern-grid" class="pattern-grid"></div>
             </div>
-            <div id="preset-grid" class="preset-grid"></div>
+
+            <div class="panel-section">
+              <div class="section-header">
+                <h3 class="section-title">ลายสกรีนหลัก (Hero Print)</h3>
+              </div>
+              <div id="graphic-style-list" class="graphic-list"></div>
+            </div>
           </div>
 
-          <div class="panel-section">
-            <div class="section-header">
-              <h3 class="section-title">ปรับแต่งโทนสี</h3>
-              <button id="btn-sync-colors" type="button" class="section-action-link" title="ซิงค์สีแขนเสื้อและกระเป๋าหน้าให้ตรงกับตัวเสื้อ">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+          <!-- Left Pane 3: สติกเกอร์ -->
+          <div class="mode-pane" data-left-pane="sticker" hidden>
+            <div class="panel-section">
+              <div class="section-header">
+                <h3 class="section-title">เพิ่มสติกเกอร์</h3>
+              </div>
+
+              <div class="sticker-add-row">
+                <button id="btn-add-text-sticker" type="button" class="sticker-add-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="4 7 4 4 20 4 20 7"/>
+                    <line x1="9" y1="20" x2="15" y2="20"/>
+                    <line x1="12" y1="4" x2="12" y2="20"/>
+                  </svg>
+                  <span>เพิ่มข้อความ</span>
+                </button>
+
+                <button id="btn-add-image-sticker" type="button" class="sticker-add-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="3"/>
+                    <circle cx="8.5" cy="8.5" r="1.5"/>
+                    <polyline points="21 15 16 10 5 21"/>
+                  </svg>
+                  <span>อัปโหลดรูป</span>
+                </button>
+                <input id="input-sticker-image" class="sr-only" type="file" accept="image/*" multiple>
+              </div>
+
+              <div id="sticker-library-grid" class="sticker-library-grid"></div>
+            </div>
+
+            <div class="panel-section">
+              <div class="section-header">
+                <span class="sticker-layers-title-wrap">
+                  <h3 class="section-title">เลเยอร์สติกเกอร์</h3>
+                  <span id="sticker-count-label" class="sticker-count-text tabular-nums">0 ชิ้น</span>
+                </span>
+                <button id="btn-clear-all-stickers" type="button" class="section-action-link" hidden>ล้างทั้งหมด</button>
+              </div>
+
+              <div id="sticker-layers-list" class="sticker-layers-list"></div>
+            </div>
+          </div>
+
+          <!-- Left Pane 4: กระดูก R15 -->
+          <div class="mode-pane" data-left-pane="rig" hidden>
+            <div class="panel-section">
+              <div class="section-header">
+                <h3 class="section-title">โหมดกระดูก R15</h3>
+              </div>
+
+              <div class="rig-mode-segment" role="radiogroup" aria-label="โหมดการใส่กระดูก">
+                <button type="button" class="rig-mode-opt" role="radio" aria-checked="true" data-rig-mode="auto">อัตโนมัติ</button>
+                <button type="button" class="rig-mode-opt" role="radio" aria-checked="false" data-rig-mode="manual">ปรับเอง</button>
+                <button type="button" class="rig-mode-opt" role="radio" aria-checked="false" data-rig-mode="static">ปิด</button>
+              </div>
+
+              <p id="rig-mode-desc" class="rig-mode-desc">
+                วางโครงกระดูก Roblox R15 และคำนวณน้ำหนักผิวผ้าอัตโนมัติ
+              </p>
+
+              <button id="btn-rig-reset-auto" type="button" class="studio-secondary-btn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                  <path d="M3 3v5h5"/>
                 </svg>
-                <span>ซิงค์สีตัวเสื้อ</span>
+                <span>จัดกระดูกอัตโนมัติ (Reset)</span>
               </button>
             </div>
 
-            <div class="color-grid">
-              <label class="color-field" for="color-bodyColor">
-                <span class="color-swatch-wrap">
-                  <input id="color-bodyColor" type="color" data-color-key="bodyColor" value="#14161f">
-                </span>
-                <span class="color-field-meta">
-                  <span class="color-field-label">ตัวเสื้อ</span>
-                  <span id="hex-bodyColor" class="color-field-hex tabular-nums">#14161F</span>
-                </span>
-              </label>
+            <div id="rig-bones-section" class="panel-section">
+              <div class="section-header">
+                <h3 class="section-title">รายชื่อกระดูก R15 (9 ข้อ)</h3>
+              </div>
+              <div id="bone-list-grid" class="bone-grid"></div>
+            </div>
 
-              <label class="color-field" for="color-sleeveColor">
-                <span class="color-swatch-wrap">
-                  <input id="color-sleeveColor" type="color" data-color-key="sleeveColor" value="#14161f">
-                </span>
-                <span class="color-field-meta">
-                  <span class="color-field-label">แขนเสื้อ</span>
-                  <span id="hex-sleeveColor" class="color-field-hex tabular-nums">#14161F</span>
-                </span>
-              </label>
-
-              <label class="color-field" for="color-ribColor">
-                <span class="color-swatch-wrap">
-                  <input id="color-ribColor" type="color" data-color-key="ribColor" value="#0e1017">
-                </span>
-                <span class="color-field-meta">
-                  <span class="color-field-label">ขอบจั๊ม</span>
-                  <span id="hex-ribColor" class="color-field-hex tabular-nums">#0E1017</span>
-                </span>
-              </label>
-
-              <label class="color-field" for="color-liningColor">
-                <span class="color-swatch-wrap">
-                  <input id="color-liningColor" type="color" data-color-key="liningColor" value="#4f46e5">
-                </span>
-                <span class="color-field-meta">
-                  <span class="color-field-label">ซับในฮู้ด</span>
-                  <span id="hex-liningColor" class="color-field-hex tabular-nums">#4F46E5</span>
-                </span>
-              </label>
-
-              <label class="color-field" for="color-drawstringColor">
-                <span class="color-swatch-wrap">
-                  <input id="color-drawstringColor" type="color" data-color-key="drawstringColor" value="#e2e8f0">
-                </span>
-                <span class="color-field-meta">
-                  <span class="color-field-label">เชือกฮู้ด</span>
-                  <span id="hex-drawstringColor" class="color-field-hex tabular-nums">#E2E8F0</span>
-                </span>
-              </label>
-
-              <label class="color-field" for="color-pocketColor">
-                <span class="color-swatch-wrap">
-                  <input id="color-pocketColor" type="color" data-color-key="pocketColor" value="#181b26">
-                </span>
-                <span class="color-field-meta">
-                  <span class="color-field-label">กระเป๋าหน้า</span>
-                  <span id="hex-pocketColor" class="color-field-hex tabular-nums">#181B26</span>
-                </span>
-              </label>
+            <div id="rig-pose-presets-section" class="panel-section">
+              <div class="section-header">
+                <h3 class="section-title">ทดสอบท่าทาง (Poses)</h3>
+              </div>
+              <div id="pose-preset-grid" class="pose-grid"></div>
             </div>
           </div>
+        </div>
+      </aside>
 
-          <div class="panel-section">
-            <div class="slider-control">
-              <div class="slider-header">
-                <label class="slider-label" for="input-roughness">ผิวสัมผัสเนื้อผ้า (Roughness)</label>
-                <span id="value-roughness" class="slider-value tabular-nums">0.84</span>
-              </div>
-              <input id="input-roughness" class="studio-range" type="range" min="0.40" max="1.00" step="0.01" value="0.84">
-              <div class="slider-scale-hints">
-                <span>กึ่งเงา Techwear</span>
-                <span>คอตตอนฟลีซด้าน</span>
+      <!-- =================================================================
+           CENTER VIEWPORT: Clean & Spacious 3D Stage + Compact Bottom Dock
+           ================================================================= -->
+      <main id="viewport-stage" class="viewport-stage" data-backdrop="obsidian" aria-label="3D Studio Viewport">
+        <div id="viewport-canvas-host" class="viewport-canvas-host"></div>
+
+        <!-- Loading Curtain -->
+        <div id="viewport-loader" class="viewport-loader" role="status" aria-live="polite">
+          <div class="loader-ring" aria-hidden="true"></div>
+          <span class="loader-label">กำลังเตรียมสตูดิโอ 3D และเนื้อผ้า PBR...</span>
+        </div>
+
+        <!-- Floating 3D Sticker Drag Mode HUD (visible ONLY when drag mode ON) -->
+        <div id="sticker-drag-banner" class="sticker-drag-banner hud-glass" role="status" aria-live="polite" hidden>
+          <svg class="sticker-drag-banner-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="5 9 2 12 5 15"/>
+            <polyline points="9 5 12 2 15 5"/>
+            <polyline points="15 19 12 22 9 19"/>
+            <polyline points="19 9 22 12 19 15"/>
+            <line x1="2" y1="12" x2="22" y2="12"/>
+            <line x1="12" y1="2" x2="12" y2="22"/>
+          </svg>
+          <span class="sticker-drag-banner-text">คลิกลากบนตัวเสื้อเพื่อย้ายสติกเกอร์ · ลากพื้นหลังเพื่อหมุนมุมกล้อง</span>
+          <button id="btn-exit-sticker-drag" type="button" class="sticker-drag-exit-btn">เสร็จสิ้น</button>
+        </div>
+
+        <!-- Bottom-Center 2-Cluster Compact Studio Dock -->
+        <div class="hud-bottom">
+          <div class="viewport-dock hud-glass">
+            <!-- Cluster 1: Viewport Toggles + Lighting Backdrop Dots -->
+            <div class="dock-cluster" role="toolbar" aria-label="การแสดงผล 3 มิติ">
+              <button id="btn-hood-toggle" type="button" class="hud-toggle-btn" aria-pressed="false" title="สวมฮู้ด / ถอดฮู้ด (H)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 18v-5a7 7 0 0 1 14 0v5"/>
+                  <path d="M8 18v-4a4 4 0 0 1 8 0v4"/>
+                  <path d="M4 18h16"/>
+                </svg>
+                <span class="btn-text" id="hood-toggle-label">ฮู้ดลง</span>
+              </button>
+
+              <button id="btn-mannequin-toggle" type="button" class="hud-toggle-btn" aria-pressed="true" title="แสดง/ซ่อนหุ่น Roblox R15 (M)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="5" rx="1.6"/>
+                  <path d="M7.5 10h9a1.5 1.5 0 0 1 1.5 1.5V15h-2v6h-3v-5h-2v5H8v-6H6v-3.5A1.5 1.5 0 0 1 7.5 10z"/>
+                </svg>
+                <span class="btn-text">R15</span>
+              </button>
+
+              <button id="btn-autorotate-toggle" type="button" class="hud-toggle-btn" aria-pressed="false" title="หมุนโมเดลอัตโนมัติ (Space)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                  <polyline points="21 3 21 9 15 9"/>
+                </svg>
+                <span class="btn-text">หมุน</span>
+              </button>
+
+              <button id="btn-wireframe-toggle" type="button" class="hud-toggle-btn" aria-pressed="false" title="ตรวจสอบโครงสร้าง Wireframe (W)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/>
+                  <line x1="12" y1="22" x2="12" y2="12"/>
+                  <line x1="21" y1="7" x2="12" y2="12"/>
+                  <line x1="3" y1="7" x2="12" y2="12"/>
+                </svg>
+                <span class="btn-text">Wire</span>
+              </button>
+
+              <button id="btn-bones-toggle" type="button" class="hud-toggle-btn" aria-pressed="false" title="แสดง/ซ่อนโครงกระดูก R15 (B)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="5" r="2"/>
+                  <circle cx="12" cy="12" r="1.7"/>
+                  <circle cx="6" cy="11" r="1.5"/>
+                  <circle cx="18" cy="11" r="1.5"/>
+                  <line x1="12" y1="7" x2="12" y2="10.3"/>
+                  <line x1="7.5" y1="11.2" x2="10.3" y2="11.8"/>
+                  <line x1="16.5" y1="11.2" x2="13.7" y2="11.8"/>
+                  <line x1="5.8" y1="12.5" x2="5.2" y2="18"/>
+                  <line x1="18.2" y1="12.5" x2="18.8" y2="18"/>
+                </svg>
+                <span class="btn-text">กระดูก</span>
+              </button>
+
+              <span class="dock-divider" aria-hidden="true"></span>
+
+              <div class="backdrop-dots" role="radiogroup" aria-label="แสงและฉากหลังสตูดิโอ">
+                <button type="button" class="backdrop-opt" role="radio" aria-checked="true" data-backdrop-opt="obsidian" title="ฉากหลัง Obsidian">
+                  <span class="backdrop-dot backdrop-dot--obsidian" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="backdrop-opt" role="radio" aria-checked="false" data-backdrop-opt="daylight" title="ฉากหลัง Daylight">
+                  <span class="backdrop-dot backdrop-dot--daylight" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="backdrop-opt" role="radio" aria-checked="false" data-backdrop-opt="neon" title="ฉากหลัง Neon">
+                  <span class="backdrop-dot backdrop-dot--neon" aria-hidden="true"></span>
+                </button>
               </div>
             </div>
+
+            <span class="dock-divider" aria-hidden="true"></span>
+
+            <!-- Cluster 2: Camera Presets -->
+            <nav class="dock-cluster" aria-label="มุมกล้องสตูดิโอ">
+              <button type="button" class="cam-btn" data-cam="hero" aria-pressed="true" title="มุม 3/4 Hero (1)">3/4</button>
+              <button type="button" class="cam-btn" data-cam="front" aria-pressed="false" title="ด้านหน้า (2)">หน้า</button>
+              <button type="button" class="cam-btn" data-cam="back" aria-pressed="false" title="ด้านหลัง (3)">หลัง</button>
+              <button type="button" class="cam-btn" data-cam="side" aria-pressed="false" title="ด้านข้าง (4)">ข้าง</button>
+              <button type="button" class="cam-btn" data-cam="hood" aria-pressed="false" title="ซูมฮู้ด (5)">ฮู้ด</button>
+              <button id="btn-camera-reset" type="button" class="cam-reset-btn" title="รีเซ็ตมุมกล้อง (R)" aria-label="รีเซ็ตมุมกล้อง">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                  <path d="M3 3v5h5"/>
+                </svg>
+              </button>
+            </nav>
           </div>
-        </section>
+        </div>
 
-        <!-- ===============================================================
-             TAB 2: ลาย & สติกเกอร์ (Basic Patterns, Multi-Stickers & Hero Print)
-             =============================================================== -->
-        <section id="panel-graphics" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-graphics" hidden>
-          <!-- A. Built-in Basic Patterns -->
-          <div class="panel-section">
-            <div class="section-header">
-              <h3 class="section-title">ลายผ้าพื้นฐาน (ไม่ต้องทำรูปเอง)</h3>
-            </div>
+        <!-- Toast Notifications -->
+        <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+      </main>
 
-            <div id="pattern-grid" class="pattern-grid"></div>
+      <!-- Responsive Drawer Backdrop Scrim -->
+      <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop" aria-hidden="true"></div>
 
-            <div id="pattern-controls" class="pattern-controls" hidden>
-              <div class="ink-row">
-                <label class="color-field" for="color-patternColor">
-                  <span class="color-swatch-wrap">
-                    <input id="color-patternColor" type="color" value="#ffffff">
-                  </span>
+      <!-- =================================================================
+           RIGHT PANEL: Properties of Active Selection (Context-Switched)
+           ================================================================= -->
+      <aside id="right-panel" class="side-panel side-panel--right" aria-label="แผงคุณสมบัติและการตั้งค่า">
+        <div class="panel-header-bar">
+          <h2 id="right-panel-title" class="panel-header-title">สีและผิวผ้า</h2>
+        </div>
+
+        <div class="panel-scroll">
+          <!-- Right Pane 1: ทรง & สี -->
+          <div class="mode-pane" data-right-pane="garment">
+            <div class="panel-section">
+              <div class="section-header">
+                <h3 class="section-title">ปรับแต่งโทนสี</h3>
+                <button id="btn-sync-colors" type="button" class="section-action-link" title="ซิงค์สีแขนเสื้อและกระเป๋าหน้าให้ตรงกับตัวเสื้อ">ซิงค์สีตัวเสื้อ</button>
+              </div>
+
+              <div class="color-grid">
+                <label class="color-field" for="color-bodyColor">
+                  <span class="color-swatch-wrap"><input id="color-bodyColor" type="color" data-color-key="bodyColor" value="#14161f"></span>
                   <span class="color-field-meta">
-                    <span class="color-field-label">สีลายผ้า</span>
-                    <span id="hex-patternColor" class="color-field-hex tabular-nums">#FFFFFF</span>
+                    <span class="color-field-label">ตัวเสื้อ</span>
+                    <span id="hex-bodyColor" class="color-field-hex tabular-nums">#14161F</span>
                   </span>
                 </label>
 
-                <div class="quick-inks" aria-label="สีลายผ้าแนะนำ">
-                  <button type="button" class="ink-dot-btn" data-quick-pattern-color="#ffffff" style="background:#ffffff;" title="White"></button>
-                  <button type="button" class="ink-dot-btn" data-quick-pattern-color="#090b10" style="background:#090b10;" title="Obsidian"></button>
-                  <button type="button" class="ink-dot-btn" data-quick-pattern-color="#818cf8" style="background:#818cf8;" title="Indigo"></button>
-                  <button type="button" class="ink-dot-btn" data-quick-pattern-color="#f43f5e" style="background:#f43f5e;" title="Crimson"></button>
-                  <button type="button" class="ink-dot-btn" data-quick-pattern-color="#a3e635" style="background:#a3e635;" title="Acid Lime"></button>
-                </div>
-              </div>
+                <label class="color-field" for="color-sleeveColor">
+                  <span class="color-swatch-wrap"><input id="color-sleeveColor" type="color" data-color-key="sleeveColor" value="#14161f"></span>
+                  <span class="color-field-meta">
+                    <span class="color-field-label">แขนเสื้อ</span>
+                    <span id="hex-sleeveColor" class="color-field-hex tabular-nums">#14161F</span>
+                  </span>
+                </label>
 
+                <label class="color-field" for="color-ribColor">
+                  <span class="color-swatch-wrap"><input id="color-ribColor" type="color" data-color-key="ribColor" value="#0e1017"></span>
+                  <span class="color-field-meta">
+                    <span class="color-field-label">ขอบจั๊ม</span>
+                    <span id="hex-ribColor" class="color-field-hex tabular-nums">#0E1017</span>
+                  </span>
+                </label>
+
+                <label class="color-field" for="color-liningColor">
+                  <span class="color-swatch-wrap"><input id="color-liningColor" type="color" data-color-key="liningColor" value="#4f46e5"></span>
+                  <span class="color-field-meta">
+                    <span class="color-field-label">ซับในฮู้ด</span>
+                    <span id="hex-liningColor" class="color-field-hex tabular-nums">#4F46E5</span>
+                  </span>
+                </label>
+
+                <label class="color-field" for="color-drawstringColor">
+                  <span class="color-swatch-wrap"><input id="color-drawstringColor" type="color" data-color-key="drawstringColor" value="#e2e8f0"></span>
+                  <span class="color-field-meta">
+                    <span class="color-field-label">เชือกฮู้ด</span>
+                    <span id="hex-drawstringColor" class="color-field-hex tabular-nums">#E2E8F0</span>
+                  </span>
+                </label>
+
+                <label class="color-field" for="color-pocketColor">
+                  <span class="color-swatch-wrap"><input id="color-pocketColor" type="color" data-color-key="pocketColor" value="#181b26"></span>
+                  <span class="color-field-meta">
+                    <span class="color-field-label">กระเป๋าหน้า</span>
+                    <span id="hex-pocketColor" class="color-field-hex tabular-nums">#181B26</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <div class="section-header">
+                <h3 class="section-title">ผิวสัมผัสเนื้อผ้า</h3>
+              </div>
               <div class="slider-control">
                 <div class="slider-header">
-                  <label class="slider-label" for="input-pattern-opacity">ความเข้มลายผ้า (Opacity)</label>
-                  <span id="value-pattern-opacity" class="slider-value tabular-nums">35%</span>
+                  <label class="slider-label" for="input-roughness">ความหยาบผ้า (Roughness)</label>
+                  <span id="value-roughness" class="slider-value tabular-nums">0.84</span>
                 </div>
-                <input id="input-pattern-opacity" class="studio-range" type="range" min="0.05" max="1.00" step="0.01" value="0.35">
-              </div>
-
-              <div class="slider-control">
-                <div class="slider-header">
-                  <label class="slider-label" for="input-pattern-scale">ขนาดลายผ้า (Scale)</label>
-                  <span id="value-pattern-scale" class="slider-value tabular-nums">100%</span>
+                <input id="input-roughness" class="studio-range" type="range" min="0.40" max="1.00" step="0.01" value="0.84">
+                <div class="slider-scale-hints">
+                  <span>กึ่งเงา Techwear</span>
+                  <span>ฟลีซด้าน</span>
                 </div>
-                <input id="input-pattern-scale" class="studio-range" type="range" min="0.40" max="2.20" step="0.05" value="1.00">
               </div>
             </div>
           </div>
 
-          <!-- B. Multi-Sticker Studio (Front / Back / Left Sleeve / Right Sleeve) -->
-          <div class="panel-section">
-            <div class="section-header">
-              <h3 class="section-title">สติกเกอร์หลายชิ้น (ติดได้ทั่วตัว)</h3>
+          <!-- Right Pane 2: ลายผ้า -->
+          <div class="mode-pane" data-right-pane="pattern" hidden>
+            <div class="panel-section">
+              <div class="section-header">
+                <h3 class="section-title">ตั้งค่าลายผ้าพื้นฐาน</h3>
+              </div>
+
+              <div id="pattern-empty-hint" class="empty-state-card">
+                <span class="empty-state-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="7" height="7" rx="1"/>
+                    <rect x="14" y="3" width="7" height="7" rx="1"/>
+                    <rect x="3" y="14" width="7" height="7" rx="1"/>
+                    <rect x="14" y="14" width="7" height="7" rx="1"/>
+                  </svg>
+                </span>
+                <p class="empty-state-text">เลือกลายผ้าพื้นฐานจากแผงด้านซ้ายเพื่อปรับสี ความเข้ม และขนาดลาย</p>
+              </div>
+
+              <div id="pattern-controls" class="pattern-controls" hidden>
+                <div class="ink-stack">
+                  <label class="color-field" for="color-patternColor">
+                    <span class="color-swatch-wrap"><input id="color-patternColor" type="color" value="#ffffff"></span>
+                    <span class="color-field-meta">
+                      <span class="color-field-label">สีลายผ้า</span>
+                      <span id="hex-patternColor" class="color-field-hex tabular-nums">#FFFFFF</span>
+                    </span>
+                  </label>
+                  <div class="quick-inks" aria-label="สีลายผ้าแนะนำ">
+                    <button type="button" class="ink-dot-btn" data-quick-pattern-color="#ffffff" style="background:#ffffff;" title="White"></button>
+                    <button type="button" class="ink-dot-btn" data-quick-pattern-color="#090b10" style="background:#090b10;" title="Obsidian"></button>
+                    <button type="button" class="ink-dot-btn" data-quick-pattern-color="#818cf8" style="background:#818cf8;" title="Indigo"></button>
+                    <button type="button" class="ink-dot-btn" data-quick-pattern-color="#f43f5e" style="background:#f43f5e;" title="Crimson"></button>
+                    <button type="button" class="ink-dot-btn" data-quick-pattern-color="#a3e635" style="background:#a3e635;" title="Acid Lime"></button>
+                  </div>
+                </div>
+
+                <div class="slider-control">
+                  <div class="slider-header">
+                    <label class="slider-label" for="input-pattern-opacity">ความเข้มลายผ้า (Opacity)</label>
+                    <span id="value-pattern-opacity" class="slider-value tabular-nums">35%</span>
+                  </div>
+                  <input id="input-pattern-opacity" class="studio-range" type="range" min="0.05" max="1.00" step="0.01" value="0.35">
+                </div>
+
+                <div class="slider-control">
+                  <div class="slider-header">
+                    <label class="slider-label" for="input-pattern-scale">ขนาดลายผ้า (Scale)</label>
+                    <span id="value-pattern-scale" class="slider-value tabular-nums">100%</span>
+                  </div>
+                  <input id="input-pattern-scale" class="studio-range" type="range" min="0.40" max="2.20" step="0.05" value="1.00">
+                </div>
+              </div>
             </div>
 
-            <button id="sw-sticker-drag-mode" type="button" class="switch-row" role="switch" aria-checked="false">
-              <span class="switch-row-copy">
-                <span class="switch-row-title">คลิกลากวางบนเสื้อ 3D</span>
-                <span class="switch-row-sub">ลากสติกเกอร์ที่เลือกบนหน้า หลัง และแขนซ้าย-ขวา</span>
-              </span>
-              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-            </button>
+            <div class="panel-section">
+              <div class="section-header">
+                <h3 class="section-title">สีหมึกลายสกรีนหลัก</h3>
+              </div>
+              <div class="ink-stack">
+                <label class="color-field" for="color-graphicColor">
+                  <span class="color-swatch-wrap"><input id="color-graphicColor" type="color" data-color-key="graphicColor" value="#818cf8"></span>
+                  <span class="color-field-meta">
+                    <span class="color-field-label">สีหมึกหลัก</span>
+                    <span id="hex-graphicColor" class="color-field-hex tabular-nums">#818CF8</span>
+                  </span>
+                </label>
 
-            <div id="sticker-library-grid" class="sticker-library-grid"></div>
+                <div class="quick-inks" aria-label="สีหมึกแนะนำ">
+                  <button type="button" class="ink-dot-btn" data-quick-ink="#f8fafc" style="background:#f8fafc;" title="Pure White"></button>
+                  <button type="button" class="ink-dot-btn" data-quick-ink="#818cf8" style="background:#818cf8;" title="Cyber Indigo"></button>
+                  <button type="button" class="ink-dot-btn" data-quick-ink="#ef4444" style="background:#ef4444;" title="Tokyo Crimson"></button>
+                  <button type="button" class="ink-dot-btn" data-quick-ink="#a3e635" style="background:#a3e635;" title="Acid Lime"></button>
+                  <button type="button" class="ink-dot-btn" data-quick-ink="#38bdf8" style="background:#38bdf8;" title="Electric Cyan"></button>
+                </div>
+              </div>
+            </div>
+          </div>
 
-            <div class="sticker-add-row">
-              <button id="btn-add-text-sticker" type="button" class="sticker-add-btn">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="4 7 4 4 20 4 20 7"/>
-                  <line x1="9" y1="20" x2="15" y2="20"/>
-                  <line x1="12" y1="4" x2="12" y2="20"/>
-                </svg>
-                <span>เพิ่มข้อความ</span>
+          <!-- Right Pane 3: สติกเกอร์ -->
+          <div class="mode-pane" data-right-pane="sticker" hidden>
+            <div class="panel-section">
+              <button id="sw-sticker-drag-mode" type="button" class="switch-row" role="switch" aria-checked="false">
+                <span class="switch-row-copy">
+                  <span class="switch-row-title">คลิกลากวางบนเสื้อ 3D</span>
+                  <span class="switch-row-sub">ลากย้ายบนตัวเสื้อ · ลากพื้นหลังเพื่อหมุน</span>
+                </span>
+                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
               </button>
+            </div>
 
-              <button id="btn-add-image-sticker" type="button" class="sticker-add-btn">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="3" y="3" width="18" height="18" rx="3"/>
-                  <circle cx="8.5" cy="8.5" r="1.5"/>
-                  <polyline points="21 15 16 10 5 21"/>
+            <div id="sticker-empty-state" class="empty-state-card">
+              <span class="empty-state-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
                 </svg>
-                <span>อัปโหลดรูป</span>
-              </button>
-              <input id="input-sticker-image" class="sr-only" type="file" accept="image/*" multiple>
-            </div>
-
-            <!-- Active Sticker Layers -->
-            <div class="sticker-layers-head">
-              <span class="sticker-layers-title-wrap">
-                <span class="slider-label">เลเยอร์สติกเกอร์</span>
-                <span id="sticker-count-label" class="sticker-count-text tabular-nums">0 ชิ้น</span>
               </span>
-              <button id="btn-clear-all-stickers" type="button" class="section-action-link" hidden>ล้างทั้งหมด</button>
+              <p class="empty-state-text">เลือกสติกเกอร์จากแผงเลเยอร์ด้านซ้าย หรือคลิกเพิ่มจากคลังสติกเกอร์เพื่อปรับตำแหน่ง</p>
             </div>
 
-            <div id="sticker-layers-list" class="sticker-layers-list"></div>
-
-            <!-- Selected Sticker Inspector -->
             <div id="sticker-editor-box" class="sticker-editor-box" hidden>
               <div class="manual-bone-header">
                 <span id="selected-sticker-title" class="manual-bone-active">ดาว Y2K</span>
@@ -491,13 +576,12 @@
               </div>
 
               <div class="zone-segment" role="radiogroup" aria-label="ตำแหน่งบนเสื้อฮู้ด">
-                <button type="button" class="zone-opt" role="radio" aria-checked="true" data-sticker-zone="front">ด้านหน้า</button>
-                <button type="button" class="zone-opt" role="radio" aria-checked="false" data-sticker-zone="back">ด้านหลัง</button>
+                <button type="button" class="zone-opt" role="radio" aria-checked="true" data-sticker-zone="front">หน้า</button>
+                <button type="button" class="zone-opt" role="radio" aria-checked="false" data-sticker-zone="back">หลัง</button>
                 <button type="button" class="zone-opt" role="radio" aria-checked="false" data-sticker-zone="leftSleeve">แขนซ้าย</button>
                 <button type="button" class="zone-opt" role="radio" aria-checked="false" data-sticker-zone="rightSleeve">แขนขวา</button>
               </div>
 
-              <!-- Text Sticker Inputs -->
               <div id="sticker-text-controls" class="sticker-text-controls" hidden>
                 <label class="sr-only" for="input-sticker-text">ข้อความสติกเกอร์</label>
                 <input id="input-sticker-text" class="studio-text-input" type="text" maxlength="28" placeholder="พิมพ์ข้อความ เช่น STUDIO 26">
@@ -508,26 +592,21 @@
                 </div>
               </div>
 
-              <!-- Preset / Text Color Picker -->
-              <div id="sticker-color-controls" class="sticker-color-controls">
-                <div class="ink-row">
-                  <label class="color-field" for="color-stickerColor">
-                    <span class="color-swatch-wrap">
-                      <input id="color-stickerColor" type="color" value="#f8fafc">
-                    </span>
-                    <span class="color-field-meta">
-                      <span class="color-field-label">สีสติกเกอร์</span>
-                      <span id="hex-stickerColor" class="color-field-hex tabular-nums">#F8FAFC</span>
-                    </span>
-                  </label>
+              <div id="sticker-color-controls" class="ink-stack">
+                <label class="color-field" for="color-stickerColor">
+                  <span class="color-swatch-wrap"><input id="color-stickerColor" type="color" value="#f8fafc"></span>
+                  <span class="color-field-meta">
+                    <span class="color-field-label">สีสติกเกอร์</span>
+                    <span id="hex-stickerColor" class="color-field-hex tabular-nums">#F8FAFC</span>
+                  </span>
+                </label>
 
-                  <div class="quick-inks" aria-label="สีสติกเกอร์ด่วน">
-                    <button type="button" class="ink-dot-btn" data-quick-sticker-color="#f8fafc" style="background:#f8fafc;" title="White"></button>
-                    <button type="button" class="ink-dot-btn" data-quick-sticker-color="#f43f5e" style="background:#f43f5e;" title="Crimson"></button>
-                    <button type="button" class="ink-dot-btn" data-quick-sticker-color="#facc15" style="background:#facc15;" title="Gold"></button>
-                    <button type="button" class="ink-dot-btn" data-quick-sticker-color="#38bdf8" style="background:#38bdf8;" title="Cyan"></button>
-                    <button type="button" class="ink-dot-btn" data-quick-sticker-color="#a3e635" style="background:#a3e635;" title="Lime"></button>
-                  </div>
+                <div class="quick-inks" aria-label="สีสติกเกอร์ด่วน">
+                  <button type="button" class="ink-dot-btn" data-quick-sticker-color="#f8fafc" style="background:#f8fafc;" title="White"></button>
+                  <button type="button" class="ink-dot-btn" data-quick-sticker-color="#f43f5e" style="background:#f43f5e;" title="Crimson"></button>
+                  <button type="button" class="ink-dot-btn" data-quick-sticker-color="#facc15" style="background:#facc15;" title="Gold"></button>
+                  <button type="button" class="ink-dot-btn" data-quick-sticker-color="#38bdf8" style="background:#38bdf8;" title="Cyan"></button>
+                  <button type="button" class="ink-dot-btn" data-quick-sticker-color="#a3e635" style="background:#a3e635;" title="Lime"></button>
                 </div>
               </div>
 
@@ -535,7 +614,7 @@
                 <div class="sticker-xy-grid">
                   <div class="slider-control">
                     <div class="slider-header">
-                      <label class="slider-label" for="input-sticker-x">แนวนอน (X)</label>
+                      <label class="slider-label" for="input-sticker-x">แนวนอน X</label>
                       <span id="value-sticker-x" class="slider-value tabular-nums">50%</span>
                     </div>
                     <input id="input-sticker-x" class="studio-range" type="range" min="0.00" max="1.00" step="0.01" value="0.50">
@@ -543,7 +622,7 @@
 
                   <div class="slider-control">
                     <div class="slider-header">
-                      <label class="slider-label" for="input-sticker-y">แนวตั้ง (Y)</label>
+                      <label class="slider-label" for="input-sticker-y">แนวตั้ง Y</label>
                       <span id="value-sticker-y" class="slider-value tabular-nums">40%</span>
                     </div>
                     <input id="input-sticker-y" class="studio-range" type="range" min="0.00" max="1.00" step="0.01" value="0.40">
@@ -577,129 +656,60 @@
             </div>
           </div>
 
-          <!-- C. Hero Streetwear Graphic Print -->
-          <div class="panel-section">
-            <div class="section-header">
-              <h3 class="section-title">ลายสกรีนหลัก (Hero Print)</h3>
-            </div>
-            <div id="graphic-style-list" class="graphic-list"></div>
+          <!-- Right Pane 4: กระดูก R15 -->
+          <div class="mode-pane" data-right-pane="rig" hidden>
+            <div class="panel-section">
+              <div class="section-header">
+                <h3 class="section-title">การแสดงผลกระดูก</h3>
+              </div>
 
-            <div class="ink-row">
-              <label class="color-field" for="color-graphicColor">
-                <span class="color-swatch-wrap">
-                  <input id="color-graphicColor" type="color" data-color-key="graphicColor" value="#818cf8">
-                </span>
-                <span class="color-field-meta">
-                  <span class="color-field-label">สีหมึกหลัก</span>
-                  <span id="hex-graphicColor" class="color-field-hex tabular-nums">#818CF8</span>
-                </span>
-              </label>
+              <div class="switch-list">
+                <button id="sw-show-bones" type="button" class="switch-row" role="switch" aria-checked="false">
+                  <span class="switch-row-copy">
+                    <span class="switch-row-title">แสดงโครงกระดูก</span>
+                    <span class="switch-row-sub">แกนกระดูกและข้อต่อ R15</span>
+                  </span>
+                  <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                </button>
 
-              <div class="quick-inks" aria-label="สีหมึกแนะนำ">
-                <button type="button" class="ink-dot-btn" data-quick-ink="#f8fafc" style="background:#f8fafc;" title="Pure White"></button>
-                <button type="button" class="ink-dot-btn" data-quick-ink="#818cf8" style="background:#818cf8;" title="Cyber Indigo"></button>
-                <button type="button" class="ink-dot-btn" data-quick-ink="#ef4444" style="background:#ef4444;" title="Tokyo Crimson"></button>
-                <button type="button" class="ink-dot-btn" data-quick-ink="#a3e635" style="background:#a3e635;" title="Acid Lime"></button>
-                <button type="button" class="ink-dot-btn" data-quick-ink="#38bdf8" style="background:#38bdf8;" title="Electric Cyan"></button>
+                <button id="sw-show-cage" type="button" class="switch-row" role="switch" aria-checked="false">
+                  <span class="switch-row-copy">
+                    <span class="switch-row-title">แสดงกรงครอบ Cage</span>
+                    <span class="switch-row-sub">Inner / Outer Layered Clothing</span>
+                  </span>
+                  <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                </button>
+
+                <button id="sw-weight-heatmap" type="button" class="switch-row" role="switch" aria-checked="false">
+                  <span class="switch-row-copy">
+                    <span class="switch-row-title">แผนที่น้ำหนักผ้า (Heatmap)</span>
+                    <span class="switch-row-sub">แสดงอิทธิพลกระดูกที่เลือก</span>
+                  </span>
+                  <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                </button>
+              </div>
+
+              <div id="heatmap-legend" class="heatmap-legend" hidden>
+                <div class="heatmap-bar" aria-hidden="true"></div>
+                <div class="heatmap-labels tabular-nums">
+                  <span>0.0 อิสระ</span>
+                  <span>0.5 นุ่มนวล</span>
+                  <span>1.0 ยึดแน่น</span>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
 
-        <!-- ===============================================================
-             TAB 3: กระดูก (Auto-Rigging, Manual Bone Editor & Live Pose)
-             =============================================================== -->
-        <section id="panel-rig" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-rig" hidden>
-          <div class="panel-section">
-            <div class="section-header">
-              <h3 class="section-title">โหมดใส่กระดูก R15</h3>
-            </div>
-
-            <div class="rig-mode-segment" role="radiogroup" aria-label="โหมดการใส่กระดูก">
-              <button type="button" class="rig-mode-opt" role="radio" aria-checked="true" data-rig-mode="auto">
-                อัตโนมัติ
-              </button>
-              <button type="button" class="rig-mode-opt" role="radio" aria-checked="false" data-rig-mode="manual">
-                ปรับเอง
-              </button>
-              <button type="button" class="rig-mode-opt" role="radio" aria-checked="false" data-rig-mode="static">
-                ปิดกระดูก
-              </button>
-            </div>
-
-            <p id="rig-mode-desc" class="rig-mode-desc">
-              วางโครงกระดูก Roblox R15 และคำนวณน้ำหนักผิวผ้าอัตโนมัติให้แขนและลำตัวงอตามตัวละครได้ทันที
-            </p>
-
-            <button id="btn-rig-reset-auto" type="button" class="studio-secondary-btn">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-                <path d="M3 3v5h5"/>
-              </svg>
-              <span>จัดกระดูกอัตโนมัติ (Reset Auto-Rig)</span>
-            </button>
-          </div>
-
-          <div class="panel-section">
-            <div class="section-header">
-              <h3 class="section-title">การแสดงผลกระดูกและน้ำหนักผ้า</h3>
-            </div>
-
-            <div class="switch-list">
-              <button id="sw-show-bones" type="button" class="switch-row" role="switch" aria-checked="false">
-                <span class="switch-row-copy">
-                  <span class="switch-row-title">แสดงโครงกระดูก (Show Bones)</span>
-                  <span class="switch-row-sub">แสดงแกนกระดูกและจุดข้อต่อ R15 ในฉาก 3D</span>
-                </span>
-                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-              </button>
-
-              <button id="sw-show-cage" type="button" class="switch-row" role="switch" aria-checked="false">
-                <span class="switch-row-copy">
-                  <span class="switch-row-title">แสดงกรงครอบ Roblox (Inner/Outer Cage)</span>
-                  <span class="switch-row-sub">โครงจำลอง Layered Clothing สำหรับสวมทับอวตาร</span>
-                </span>
-                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-              </button>
-
-              <button id="sw-weight-heatmap" type="button" class="switch-row" role="switch" aria-checked="false">
-                <span class="switch-row-copy">
-                  <span class="switch-row-title">แผนที่น้ำหนักผ้า (Weight Heatmap)</span>
-                  <span class="switch-row-sub">แสดงอิทธิพลของกระดูกที่เลือกบนพื้นผิวเสื้อ</span>
-                </span>
-                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-              </button>
-            </div>
-
-            <div id="heatmap-legend" class="heatmap-legend" hidden>
-              <div class="heatmap-bar" aria-hidden="true"></div>
-              <div class="heatmap-labels tabular-nums">
-                <span>0.0 ไม่มีอิทธิพล</span>
-                <span>0.5 นุ่มนวล</span>
-                <span>1.0 ยึดแน่น</span>
-              </div>
-            </div>
-          </div>
-
-          <div id="rig-bones-section" class="panel-section">
-            <div class="section-header">
-              <h3 class="section-title">รายชื่อกระดูก R15</h3>
-              <span class="section-action-link" style="pointer-events:none;color:var(--text-muted);">คลิกจุดใน 3D ได้</span>
-            </div>
-
-            <div id="bone-list-grid" class="bone-grid"></div>
-
-            <!-- Manual Bone Editor Controls (visible in Manual Mode) -->
-            <div id="manual-bone-controls" class="manual-editor-box" hidden>
+            <!-- Manual Bone Editor (visible in Manual Mode) -->
+            <div id="manual-bone-controls" class="panel-section manual-editor-box" hidden>
               <div class="manual-bone-header">
                 <span id="manual-selected-bone-label" class="manual-bone-active">LeftUpperArm</span>
-                <button id="btn-rig-reset-manual" type="button" class="section-action-link">รีเซ็ตตำแหน่งเดิม</button>
+                <button id="btn-rig-reset-manual" type="button" class="section-action-link">รีเซ็ต</button>
               </div>
 
               <button id="sw-bone-mirror" type="button" class="switch-row" role="switch" aria-checked="true">
                 <span class="switch-row-copy">
-                  <span class="switch-row-title">สมมาตร ซ้าย-ขวา (Mirror L/R)</span>
-                  <span class="switch-row-sub">ขยับข้อต่อแขนซ้าย-ขวาพร้อมกันอัตโนมัติ</span>
+                  <span class="switch-row-title">สมมาตร ซ้าย-ขวา</span>
+                  <span class="switch-row-sub">Mirror L/R อัตโนมัติ</span>
                 </span>
                 <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
               </button>
@@ -724,219 +734,195 @@
 
               <div class="slider-control">
                 <div class="slider-header">
-                  <label class="slider-label" for="input-rig-smoothness">ความนุ่มนวลข้อต่อ (Smoothness)</label>
+                  <label class="slider-label" for="input-rig-smoothness">ความนุ่มนวลข้อต่อ</label>
                   <span id="value-rig-smoothness" class="slider-value tabular-nums">0.55</span>
                 </div>
                 <input id="input-rig-smoothness" class="studio-range" type="range" min="0.10" max="1.00" step="0.05" value="0.55">
               </div>
 
               <button id="btn-rig-rebind" type="button" class="studio-accent-btn">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="23 4 23 10 17 10"/>
                   <polyline points="1 20 1 14 7 14"/>
                   <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
                 </svg>
-                <span>คำนวณน้ำหนักกระดูกใหม่ (Re-Bind Skin)</span>
+                <span>คำนวณน้ำหนักใหม่ (Re-Bind)</span>
               </button>
             </div>
-          </div>
 
-          <div id="rig-pose-section" class="panel-section">
-            <div class="section-header">
-              <h3 class="section-title">ทดสอบขยับแขนและท่าทาง</h3>
-              <button id="btn-pose-reset" type="button" class="section-action-link">ท่ายืนปกติ</button>
-            </div>
-
-            <div id="pose-preset-grid" class="pose-grid"></div>
-
-            <div class="pose-sliders-stack">
-              <div class="slider-control">
-                <div class="slider-header">
-                  <label class="slider-label" for="input-pose-left-arm">ยกแขนซ้าย (Left Arm Raise)</label>
-                  <span id="value-pose-left-arm" class="slider-value tabular-nums">0°</span>
-                </div>
-                <input id="input-pose-left-arm" class="studio-range" type="range" min="-20" max="145" step="1" value="0">
+            <div id="rig-pose-section" class="panel-section">
+              <div class="section-header">
+                <h3 class="section-title">ทดสอบขยับแขน</h3>
+                <button id="btn-pose-reset" type="button" class="section-action-link">ท่ายืนปกติ</button>
               </div>
 
-              <div class="slider-control">
-                <div class="slider-header">
-                  <label class="slider-label" for="input-pose-right-arm">ยกแขนขวา (Right Arm Raise)</label>
-                  <span id="value-pose-right-arm" class="slider-value tabular-nums">0°</span>
+              <div class="pose-sliders-stack">
+                <div class="slider-control">
+                  <div class="slider-header">
+                    <label class="slider-label" for="input-pose-left-arm">ยกแขนซ้าย</label>
+                    <span id="value-pose-left-arm" class="slider-value tabular-nums">0°</span>
+                  </div>
+                  <input id="input-pose-left-arm" class="studio-range" type="range" min="-20" max="145" step="1" value="0">
                 </div>
-                <input id="input-pose-right-arm" class="studio-range" type="range" min="-20" max="145" step="1" value="0">
-              </div>
 
-              <div class="slider-control">
-                <div class="slider-header">
-                  <label class="slider-label" for="input-pose-elbow">งอข้อศอกทั้งสองข้าง (Elbow Bend)</label>
-                  <span id="value-pose-elbow" class="slider-value tabular-nums">0°</span>
+                <div class="slider-control">
+                  <div class="slider-header">
+                    <label class="slider-label" for="input-pose-right-arm">ยกแขนขวา</label>
+                    <span id="value-pose-right-arm" class="slider-value tabular-nums">0°</span>
+                  </div>
+                  <input id="input-pose-right-arm" class="studio-range" type="range" min="-20" max="145" step="1" value="0">
                 </div>
-                <input id="input-pose-elbow" class="studio-range" type="range" min="0" max="115" step="1" value="0">
+
+                <div class="slider-control">
+                  <div class="slider-header">
+                    <label class="slider-label" for="input-pose-elbow">งอข้อศอก</label>
+                    <span id="value-pose-elbow" class="slider-value tabular-nums">0°</span>
+                  </div>
+                  <input id="input-pose-elbow" class="studio-range" type="range" min="0" max="115" step="1" value="0">
+                </div>
               </div>
             </div>
           </div>
-        </section>
+        </div>
+      </aside>
+    </div>
 
-        <!-- ===============================================================
-             TAB 4: ส่งออก (Export to Roblox & Blender)
-             =============================================================== -->
-        <section id="panel-export" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-export" hidden>
-          <div class="panel-section">
-            <div class="section-header">
-              <h3 class="section-title">ส่งออกโมเดล 3D สำหรับ Roblox</h3>
-            </div>
-
-            <!-- Live Roblox UGC 4,000 Triangle Budget Card -->
-            <div id="ugc-budget-card" class="ugc-budget-card">
-              <div class="ugc-budget-top">
-                <span class="ugc-budget-label">งบโพลิกอน Roblox UGC</span>
-                <span id="ugc-budget-count" class="ugc-budget-count tabular-nums">0 / 4,000 Tris</span>
-              </div>
-              <div class="ugc-budget-track" aria-hidden="true">
-                <div id="ugc-budget-fill" class="ugc-budget-fill" style="width: 0%;"></div>
-              </div>
-              <div class="ugc-budget-status-row">
-                <span id="ugc-budget-status" class="ugc-budget-status">
-                  <svg id="ugc-budget-icon-pass" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M20 6 9 17l-5-5"/>
-                  </svg>
-                  <svg id="ugc-budget-icon-warn" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
-                    <circle cx="12" cy="12" r="10"/>
-                    <line x1="12" y1="8" x2="12" y2="12"/>
-                    <line x1="12" y1="16" x2="12.01" y2="16"/>
-                  </svg>
-                  <span id="ugc-budget-status-text">ผ่านเกณฑ์ Roblox UGC Marketplace</span>
-                </span>
-                <button id="btn-export-switch-ugc" type="button" class="ugc-switch-inline-btn" hidden>สลับเป็น UGC ≤4K</button>
-              </div>
-            </div>
-
-            <div class="export-format-status">
-              <span>รูปแบบการส่งออกปัจจุบัน</span>
-              <span id="export-format-badge" class="export-format-mode">Skinned R15 .GLB</span>
-            </div>
-
-            <div class="switch-list">
-              <button id="sw-export-single-mesh" type="button" class="switch-row" role="switch" aria-checked="true">
-                <span class="switch-row-copy">
-                  <span class="switch-row-title">รวมเป็นเมชเดียว (Single Mesh · สำหรับ UGC)</span>
-                  <span class="switch-row-sub">ผสานฮู้ดเป็น Roblox_Hoodie_UGC ชิ้นเดียวตามมาตรฐาน Roblox</span>
-                </span>
-                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-              </button>
-
-              <button id="sw-export-rig" type="button" class="switch-row" role="switch" aria-checked="true">
-                <span class="switch-row-copy">
-                  <span class="switch-row-title">รวมโครงกระดูก R15 (Rigged SkinnedMesh)</span>
-                  <span class="switch-row-sub">ฝังกระดูกและน้ำหนักผ้า glTF Skins พร้อมขยับแขน</span>
-                </span>
-                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-              </button>
-
-              <button id="sw-export-cage" type="button" class="switch-row" role="switch" aria-checked="false">
-                <span class="switch-row-copy">
-                  <span class="switch-row-title">รวม Roblox Cage (Inner/Outer Cage)</span>
-                  <span class="switch-row-sub">แนบกรงครอบสำหรับ Layered Clothing ใน Studio</span>
-                </span>
-                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-              </button>
-
-              <button id="sw-export-mannequin" type="button" class="switch-row" role="switch" aria-checked="false">
-                <span class="switch-row-copy">
-                  <span class="switch-row-title">รวมหุ่น R15 Mannequin</span>
-                  <span class="switch-row-sub">ส่งออกตัวหุ่นอ้างอิงไปพร้อมกับเสื้อฮู้ด</span>
-                </span>
-                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-              </button>
-            </div>
-
-            <button id="btn-export-glb" type="button" class="export-primary-btn">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <!-- ===================================================================
+         Centered Export Modal (Triggered by Top-Right "ส่งออก")
+         =================================================================== -->
+    <div id="export-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="export-modal-title" hidden>
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <span class="modal-title-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
                 <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
                 <line x1="12" y1="22.08" x2="12" y2="12"/>
               </svg>
-              <span id="btn-export-glb-label">ส่งออก Skinned R15 (.GLB)</span>
+            </span>
+            <h2 id="export-modal-title" class="modal-title">ส่งออกไฟล์สำหรับ Roblox &amp; Blender</h2>
+          </div>
+
+          <button id="btn-close-export-modal" type="button" class="modal-close-btn" aria-label="ปิดหน้าต่างส่งออก" title="ปิด (Esc)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Live Roblox UGC 4,000 Triangle Budget Card -->
+          <div id="ugc-budget-card" class="ugc-budget-card">
+            <div class="ugc-budget-top">
+              <span class="ugc-budget-label">งบโพลิกอน Roblox UGC</span>
+              <span id="ugc-budget-count" class="ugc-budget-count tabular-nums">0 / 4,000 Tris</span>
+            </div>
+            <div class="ugc-budget-track" aria-hidden="true">
+              <div id="ugc-budget-fill" class="ugc-budget-fill" style="width: 0%;"></div>
+            </div>
+            <div class="ugc-budget-status-row">
+              <span id="ugc-budget-status" class="ugc-budget-status">
+                <svg id="ugc-budget-icon-pass" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 6 9 17l-5-5"/>
+                </svg>
+                <svg id="ugc-budget-icon-warn" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="12" y1="8" x2="12" y2="12"/>
+                  <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+                <span id="ugc-budget-status-text">ผ่านเกณฑ์ Roblox UGC Marketplace</span>
+              </span>
+              <button id="btn-export-switch-ugc" type="button" class="ugc-switch-inline-btn" hidden>สลับเป็น UGC ≤4K</button>
+            </div>
+          </div>
+
+          <!-- 3D Export Options -->
+          <div class="export-options-grid">
+            <button id="sw-export-single-mesh" type="button" class="switch-row" role="switch" aria-checked="true">
+              <span class="switch-row-copy">
+                <span class="switch-row-title">รวมเป็นเมชเดียว</span>
+                <span class="switch-row-sub">Single Mesh สำหรับ UGC</span>
+              </span>
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            </button>
+
+            <button id="sw-export-rig" type="button" class="switch-row" role="switch" aria-checked="true">
+              <span class="switch-row-copy">
+                <span class="switch-row-title">รวมโครงกระดูก R15</span>
+                <span class="switch-row-sub">Rigged SkinnedMesh</span>
+              </span>
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            </button>
+
+            <button id="sw-export-cage" type="button" class="switch-row" role="switch" aria-checked="false">
+              <span class="switch-row-copy">
+                <span class="switch-row-title">รวม Roblox Cage</span>
+                <span class="switch-row-sub">Inner / Outer Cage</span>
+              </span>
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            </button>
+
+            <button id="sw-export-mannequin" type="button" class="switch-row" role="switch" aria-checked="false">
+              <span class="switch-row-copy">
+                <span class="switch-row-title">รวมหุ่น R15</span>
+                <span class="switch-row-sub">Mannequin อ้างอิง</span>
+              </span>
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
             </button>
           </div>
 
-          <div class="panel-section">
-            <div class="section-header">
-              <h3 class="section-title">รูปแบบไฟล์เพิ่มเติม</h3>
-            </div>
+          <!-- Primary .GLB Export Button -->
+          <button id="btn-export-glb" type="button" class="export-primary-btn">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+              <line x1="12" y1="22.08" x2="12" y2="12"/>
+            </svg>
+            <span id="btn-export-glb-label">ส่งออก UGC ≤4K Skinned (.GLB)</span>
+          </button>
 
-            <div class="export-action-list">
-              <button id="btn-export-obj" type="button" class="export-row-btn">
-                <span class="export-row-icon" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/>
-                    <line x1="12" y1="22" x2="12" y2="15.5"/>
-                    <polyline points="22 8.5 12 15.5 2 8.5"/>
-                  </svg>
-                </span>
-                <span class="export-row-copy">
-                  <span class="export-row-title">ส่งออกเมช 3D (.OBJ)</span>
-                  <span class="export-row-desc">Wavefront Mesh พร้อมนำเข้า Blender / Maya</span>
-                </span>
-                <svg class="export-row-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="9 18 15 12 9 6"/>
-                </svg>
-              </button>
+          <!-- Secondary 3-Button Grid -->
+          <div class="export-secondary-grid">
+            <button id="btn-export-obj" type="button" class="export-tile-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/>
+                <line x1="12" y1="22" x2="12" y2="15.5"/>
+                <polyline points="22 8.5 12 15.5 2 8.5"/>
+              </svg>
+              <span class="export-tile-title">เมช 3D (.OBJ)</span>
+              <span class="export-tile-sub">Wavefront Mesh</span>
+            </button>
 
-              <button id="btn-export-classic" type="button" class="export-row-btn">
-                <span class="export-row-icon" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="3" width="18" height="18" rx="2"/>
-                    <line x1="3" y1="9" x2="21" y2="9"/>
-                    <line x1="9" y1="21" x2="9" y2="9"/>
-                  </svg>
-                </span>
-                <span class="export-row-copy">
-                  <span class="export-row-title">เทมเพลต 2D Roblox Classic (585x559)</span>
-                  <span class="export-row-desc">อัปโหลดเป็น Classic Shirt ใน Creator Hub ได้ทันที</span>
-                </span>
-                <svg class="export-row-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="9 18 15 12 9 6"/>
-                </svg>
-              </button>
+            <button id="btn-export-classic" type="button" class="export-tile-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                <line x1="3" y1="9" x2="21" y2="9"/>
+                <line x1="9" y1="21" x2="9" y2="9"/>
+              </svg>
+              <span class="export-tile-title">2D Classic PNG</span>
+              <span class="export-tile-sub">585x559 Roblox</span>
+            </button>
 
-              <button id="btn-export-snapshot" type="button" class="export-row-btn">
-                <span class="export-row-icon" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-                    <circle cx="12" cy="13" r="4"/>
-                  </svg>
-                </span>
-                <span class="export-row-copy">
-                  <span class="export-row-title">บันทึกภาพสตูดิโอ 3D (.PNG)</span>
-                  <span class="export-row-desc">ภาพเรนเดอร์มุมกล้องปัจจุบันความละเอียดสูง</span>
-                </span>
-                <svg class="export-row-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="9 18 15 12 9 6"/>
-                </svg>
-              </button>
-            </div>
+            <button id="btn-export-snapshot" type="button" class="export-tile-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                <circle cx="12" cy="13" r="4"/>
+              </svg>
+              <span class="export-tile-title">3D Snapshot</span>
+              <span class="export-tile-sub">ภาพเรนเดอร์ PNG</span>
+            </button>
           </div>
 
-          <div class="panel-section">
-            <div class="blender-tip-card">
-              <div class="blender-tip-head">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10"/>
-                  <line x1="12" y1="16" x2="12" y2="12"/>
-                  <line x1="12" y1="8" x2="12.01" y2="8"/>
-                </svg>
-                <span>ปั้นต่อและริก UGC ใน Blender</span>
-              </div>
-              <p class="blender-tip-text">
-                เปิดสคริปต์สร้างโมเดลฮู้ด R15 พร้อมโครงกระดูก Armature, Vertex Groups และ Inner/Outer Cage อัตโนมัติใน Blender 3.6 หรือ 4.x เพื่อปรับแต่งและส่งออกสู่ Roblox Studio ได้เต็มรูปแบบ
-              </p>
-              <span class="blender-path-pill">blender/generate_roblox_hoodie.py</span>
-            </div>
+          <!-- Compact Blender Script Note -->
+          <div class="blender-note-bar">
+            <span>ปั้นต่อและริก Layered Clothing ใน Blender 3.6+ / 4.x</span>
+            <span class="blender-path-pill">blender/generate_roblox_hoodie.py</span>
           </div>
-        </section>
+        </div>
       </div>
-    </aside>
+    </div>
   </div>
 
   <script type="module" src="./js/app.js"></script>
