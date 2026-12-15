@@ -17,6 +17,8 @@ export const GARMENT_TYPES = [
   { id: 'crewneck', name: 'Crewneck', nameTh: 'สเวตเตอร์ (ไร้ฮู้ด)', hasHood: false },
   { id: 'jacket-hood', name: 'Zip Hooded Jacket', nameTh: 'แจ็คเก็ตมีฮู้ด', hasHood: true },
   { id: 'jacket', name: 'Bomber Jacket', nameTh: 'แจ็คเก็ต (ไร้ฮู้ด)', hasHood: false },
+  { id: 'cloak-hood', name: 'Hooded Long Cloak', nameTh: 'เสื้อคลุมยาวมีฮู้ด', hasHood: true },
+  { id: 'cloak', name: 'High-Collar Cloak', nameTh: 'เสื้อคลุมยาวคอตั้ง', hasHood: false },
 ];
 
 const GARMENT_META = Object.fromEntries(GARMENT_TYPES.map((g) => [g.id, g]));
@@ -66,6 +68,17 @@ const DETAIL_PRESETS = {
     zipperTrackNv: 12,
     zipperTeethWave: false,
     zipperBoxSegs: 1,
+    cloakNu: 14,
+    cloakNv: 17,
+    cloakHemNu: 24,
+    cloakHemNv: 3,
+    cloakSleeveNu: 13,
+    cloakSleeveNv: 15,
+    cloakCuffLiningNv: 3,
+    cloakZipTapeNv: 16,
+    cloakZipTrackNv: 16,
+    highCollarNu: 22,
+    highCollarNv: 8,
     sleeveNu: 13,
     sleeveNv: 14,
     cuffNu: 13,
@@ -119,6 +132,17 @@ const DETAIL_PRESETS = {
     zipperTrackNv: 64,
     zipperTeethWave: true,
     zipperBoxSegs: 2,
+    cloakNu: 44,
+    cloakNv: 48,
+    cloakHemNu: 72,
+    cloakHemNv: 8,
+    cloakSleeveNu: 36,
+    cloakSleeveNv: 38,
+    cloakCuffLiningNv: 8,
+    cloakZipTapeNv: 48,
+    cloakZipTrackNv: 96,
+    highCollarNu: 56,
+    highCollarNv: 18,
     sleeveNu: 36,
     sleeveNv: 38,
     cuffNu: 48,
@@ -1163,6 +1187,589 @@ function buildZipperGroup(THREE, tapeMat, metalMat, isBomber, cfg) {
 }
 
 // ---------------------------------------------------------------------------
+// Anime Full-Length Flared A-Line Cloak / Hooded Trench Coat Builders
+// ---------------------------------------------------------------------------
+
+/**
+ * Evaluates a point on the full-length A-line anime cloak coat shell:
+ *   v = 0.00 -> flared mid-calf bottom hem (y = 0.240, a = 0.545, b = 0.365)
+ *   v = 0.44 -> tailored waist (y = 0.955, a = 0.445, b = 0.278)
+ *   v = 0.85 -> structured shoulder line (y = 1.540, a = 0.482, b = 0.282)
+ *   v = 1.00 -> collar neck opening (a = 0.184, b = 0.172, y = 1.604..1.672)
+ */
+export function evalCloakBodySurface(theta, v) {
+  const vClamped = clamp(v, 0, 1);
+  const sinT = Math.sin(theta);
+  const cosT = Math.cos(theta);
+
+  // Upper torso & shoulder rollover match evalTorsoSurface identically so sleeves merge seamlessly!
+  if (vClamped >= 0.44) {
+    const vUpper = (vClamped - 0.44) / 0.56; // 0 (waist 0.955) -> 1 (collar 1.672)
+    // Remap smooth waist without bloused hem pillow
+    let a, b, n, y;
+    if (vUpper <= 0.76) {
+      const p = vUpper / 0.76;
+      a = lerp(0.445, 0.482, smoothstep(0, 1, p));
+      b = lerp(0.278, 0.282, smoothstep(0, 1, p));
+      n = 2.66;
+      y = 0.955 + p * 0.585; // 0.955 -> 1.540
+    } else {
+      const p = (vUpper - 0.76) / 0.24;
+      const ang = p * Math.PI * 0.5;
+      a = lerp(0.184, 0.482, Math.pow(Math.cos(ang), 0.72));
+      b = lerp(0.172, 0.282, Math.pow(Math.cos(ang), 0.82));
+      n = lerp(2.66, 2.05, smoothstep(0.15, 0.95, p));
+      const frontFactor = Math.pow(Math.max(0, sinT), 1.65);
+      const sideDrop = Math.pow(Math.abs(cosT), 2.0) * Math.sin(p * Math.PI) * 0.022;
+      const collarHeight = 1.672 - 0.068 * frontFactor;
+      y = 1.540 + (collarHeight - 1.540) * Math.sin(ang) - sideDrop;
+    }
+
+    const se = superellipse(theta, a, b, n);
+    let x = se.x;
+    let z = se.z;
+
+    const chestEnv = Math.exp(-Math.pow((vUpper - 0.56) / 0.23, 2));
+    const backEnv = Math.exp(-Math.pow((vUpper - 0.60) / 0.23, 2));
+    z += 0.014 * Math.pow(Math.max(0, sinT), 2.0) * chestEnv;
+    z -= 0.010 * Math.pow(Math.max(0, -sinT), 2.0) * backEnv;
+
+    const shoulderFull = Math.exp(-Math.pow((vUpper - 0.74) / 0.10, 2)) * Math.pow(Math.abs(cosT), 3.0);
+    x += Math.sign(x) * shoulderFull * 0.008;
+    return { x, y, z };
+  }
+
+  // Lower dramatic A-line flared cloak skirt (v: 0.00 -> 0.44, y: 0.240 -> 0.955)
+  const skirtT = vClamped / 0.44; // 0 (bottom mid-calf hem) -> 1 (tailored waist)
+  const flare = Math.pow(1 - skirtT, 1.28); // Smooth graceful A-line coat flare!
+  const a = 0.445 + 0.105 * flare; // 0.550 at hem -> 0.445 at waist (massive leg clearance!)
+  const b = 0.278 + 0.092 * flare; // 0.370 at hem -> 0.278 at waist
+  const n = lerp(2.38, 2.66, skirtT); // Soft flowing oval drape at hem -> structured torso at waist
+  const y = lerp(0.240, 0.955, skirtT);
+
+  const se = superellipse(theta, a, b, n);
+  let x = se.x;
+  let z = se.z;
+
+  // Gentle organic vertical anime cloak drapery ripples (damped on center front zipper line!)
+  const frontFlat = 1 - 0.85 * Math.pow(Math.max(0, sinT), 6.0);
+  const pleatWave =
+    (Math.cos(theta * 6.0) * 0.0115 + Math.sin(theta * 4.0 + 0.4) * 0.0045) *
+    Math.pow(1 - skirtT, 1.35) *
+    frontFlat;
+  const rLen = Math.hypot(x, z) || 1;
+  x += (x / rLen) * pleatWave;
+  z += (z / rLen) * pleatWave;
+
+  return { x, y, z };
+}
+
+/**
+ * Builds the full-length 2-group A-line Cloak Body BufferGeometry (Front +Z group 0, Back -Z group 1)
+ * with right-side-up non-mirrored UVs spanning y = 0.240..1.668 and shared analytical seam normals.
+ */
+function buildCloakBodyGeometry(THREE, cfg) {
+  const nu = cfg.cloakNu;
+  const nv = cfg.cloakNv;
+  const halfVerts = (nu + 1) * (nv + 1);
+  const totalVerts = halfVerts * 2;
+
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
+
+  const aRef = 0.515;
+  const yMin = 0.240;
+  const yMax = 1.668;
+  const epsT = 0.0025;
+  const epsV = 0.0020;
+
+  function cloakNormal(theta, v) {
+    const vc = clamp(v, epsV, 1 - epsV);
+    return finiteDiffNormal(evalCloakBodySurface, theta, vc, epsT, epsV, true);
+  }
+
+  let pIdx = 0;
+  let nIdx = 0;
+  let uvIdx = 0;
+
+  // HALF 0: FRONT PANEL (+Z) — left-to-right (-X -> +X), bottom-to-top (y = 0.24 -> 1.67)
+  for (let j = 0; j <= nv; j++) {
+    const vParam = j / nv;
+    for (let i = 0; i <= nu; i++) {
+      const t = i / nu;
+      const theta = Math.PI * (1 - t);
+      const pt = evalCloakBodySurface(theta, vParam);
+      const nrm = cloakNormal(theta, vParam);
+
+      positions[pIdx++] = pt.x;
+      positions[pIdx++] = pt.y;
+      positions[pIdx++] = pt.z;
+
+      normals[nIdx++] = nrm.nx;
+      normals[nIdx++] = nrm.ny;
+      normals[nIdx++] = nrm.nz;
+
+      const u = clamp(0.5 + 0.38 * (pt.x / aRef) + 0.12 * (2 * t - 1), 0.001, 0.999);
+      const vUv = clamp((pt.y - yMin) / (yMax - yMin), 0.001, 0.999);
+      uvs[uvIdx++] = u;
+      uvs[uvIdx++] = vUv;
+    }
+  }
+
+  // HALF 1: BACK PANEL (-Z) — left-to-right when viewed from -Z (+X -> -X), bottom-to-top
+  for (let j = 0; j <= nv; j++) {
+    const vParam = j / nv;
+    for (let i = 0; i <= nu; i++) {
+      const t = i / nu;
+      const theta = Math.PI * (2 - t);
+      const pt = evalCloakBodySurface(theta, vParam);
+      const nrm = cloakNormal(theta, vParam);
+
+      positions[pIdx++] = pt.x;
+      positions[pIdx++] = pt.y;
+      positions[pIdx++] = pt.z;
+
+      normals[nIdx++] = nrm.nx;
+      normals[nIdx++] = nrm.ny;
+      normals[nIdx++] = nrm.nz;
+
+      const u = clamp(0.5 - 0.38 * (pt.x / aRef) + 0.12 * (2 * t - 1), 0.001, 0.999);
+      const vUv = clamp((pt.y - yMin) / (yMax - yMin), 0.001, 0.999);
+      uvs[uvIdx++] = u;
+      uvs[uvIdx++] = vUv;
+    }
+  }
+
+  const indices = [];
+  const stride = nu + 1;
+  for (let j = 0; j < nv; j++) {
+    for (let i = 0; i < nu; i++) {
+      const a = j * stride + i;
+      const b = a + 1;
+      const c = (j + 1) * stride + i;
+      const d = c + 1;
+      indices.push(a, b, d, a, d, c);
+    }
+  }
+  const frontCount = indices.length;
+
+  for (let j = 0; j < nv; j++) {
+    for (let i = 0; i < nu; i++) {
+      const a = halfVerts + j * stride + i;
+      const b = a + 1;
+      const c = halfVerts + (j + 1) * stride + i;
+      const d = c + 1;
+      indices.push(a, b, d, a, d, c);
+    }
+  }
+  const backCount = indices.length - frontCount;
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.addGroup(0, frontCount, 0);
+  geo.addGroup(frontCount, backCount, 1);
+  return geo;
+}
+
+/**
+ * Builds the folded contrasting inner skirt hem lining lip ascending inside the lower cloak
+ * (y = 0.240 -> 0.415) so looking from low angles reveals rich contrasting lining fabric!
+ */
+function buildCloakHemLiningGeometry(THREE, cfg) {
+  const nu = cfg.cloakHemNu;
+  const nv = cfg.cloakHemNv;
+  return buildParametricGrid(
+    THREE,
+    nu,
+    nv,
+    (i, j, nU, nV) => {
+      const uf = i / nU;
+      const theta = (1 - uf) * Math.PI * 2;
+      const vf = j / nV; // 0 = rolled outer bottom hem lip -> 1 = inner skirt lining wall ascending
+      const vBody = lerp(0.0, 0.11, vf);
+      const pt = evalCloakBodySurface(theta, vBody);
+      // Roll smoothly inward by 0.018 at hem and tuck cleanly 0.022 inside outer coat wall
+      const inset = lerp(0.004, 0.024, Math.sin(vf * Math.PI * 0.5));
+      const r = Math.hypot(pt.x, pt.z) || 1;
+      const yDip = vf === 0 ? -0.004 : 0;
+      return {
+        x: pt.x - (pt.x / r) * inset,
+        y: pt.y + yDip,
+        z: pt.z - (pt.z / r) * inset,
+        u: uf * 2.0,
+        v: vf,
+      };
+    },
+    { flipWinding: true } // Inward-facing contrasting inner skirt lining
+  );
+}
+
+/**
+ * Builds wide open flared anime cloak sleeves (NO tight ribbed cuffs!) with a contrasting
+ * rolled inner sleeve cuff lining rim around the R15 wrists/hands.
+ */
+function buildCloakSleeveAssembly(THREE, side, sleeveMat, liningMat, cfg) {
+  const isLeft = side > 0;
+  const suffix = isLeft ? 'L' : 'R';
+  const group = new THREE.Group();
+  group.name = `Hoodie_SleeveAssembly_${suffix}`;
+
+  // Anchored cleanly inside torso shoulder (same smooth monotonic rollover as hoodie!)
+  // extending down to wide open anime bell cuff at wrist level (y ≈ 0.826)
+  const controlPts = [
+    new THREE.Vector3(side * 0.305, 1.452, -0.008),
+    new THREE.Vector3(side * 0.415, 1.444, -0.008),
+    new THREE.Vector3(side * 0.500, 1.390, -0.011),
+    new THREE.Vector3(side * 0.562, 1.272, -0.016),
+    new THREE.Vector3(side * 0.598, 1.138, -0.018),
+    new THREE.Vector3(side * 0.628, 0.968, 0.014),
+    new THREE.Vector3(side * 0.644, 0.828, 0.036),
+  ];
+
+  const sleeveCurve = new THREE.CatmullRomCurve3(controlPts, false, 'catmullrom', 0.5);
+  const nv = cfg.cloakSleeveNv;
+  const nu = cfg.cloakSleeveNu;
+  const frames = computeSleeveFrames(THREE, sleeveCurve, nv);
+  const phiOffset = side > 0 ? Math.PI : 0;
+
+  const sleeveGeo = buildParametricGrid(
+    THREE,
+    nu,
+    nv,
+    (i, j, nU, nV) => {
+      const uf = i / nU;
+      const t = j / nV; // 0 = closed inner shoulder cap, 1 = wide flared open sleeve mouth
+      const phi = uf * Math.PI * 2 + phiOffset;
+      const frame = frames[j];
+
+      let rLat, rFB;
+      if (t < 0.06) {
+        const p = t / 0.06;
+        const capScale = Math.max(0.015, Math.sin(p * Math.PI * 0.5));
+        rLat = 0.114 * capScale;
+        rFB = 0.128 * capScale;
+      } else if (t < 0.30) {
+        const p = (t - 0.06) / 0.24;
+        rLat = lerp(0.114, 0.148, smoothstep(0, 1, p));
+        rFB = lerp(0.128, 0.158, smoothstep(0, 1, p));
+      } else if (t < 0.68) {
+        const p = (t - 0.30) / 0.38;
+        rLat = lerp(0.148, 0.152, p);
+        rFB = lerp(0.158, 0.158, p);
+      } else {
+        // Dramatic wide open anime bell sleeve flare toward wrist!
+        const p = (t - 0.68) / 0.32;
+        const ease = smoothstep(0, 1, p);
+        rLat = lerp(0.152, 0.172, ease);
+        rFB = lerp(0.158, 0.176, ease);
+      }
+
+      const se = superellipse(phi, rLat, rFB, 2.25);
+      const elbowEnv = Math.exp(-Math.pow((t - 0.52) / 0.12, 2));
+      const elbowFold = Math.sin((t - 0.52) * 36.0) * 0.0036 * elbowEnv * (0.35 + 0.65 * Math.max(0, Math.sin(phi)));
+      const radLen = Math.hypot(se.x, se.z) || 1;
+      const dN = se.x + (se.x / radLen) * elbowFold;
+      const dB = se.z + (se.z / radLen) * elbowFold;
+
+      return {
+        x: frame.point.x + frame.N.x * dN + frame.B.x * dB,
+        y: frame.point.y + frame.N.y * dN + frame.B.y * dB,
+        z: frame.point.z + frame.N.z * dN + frame.B.z * dB,
+        u: 1 - uf, // Non-mirrored left-to-right on outer arm
+        v: 1 - t,  // Right-side up shoulder -> wrist
+      };
+    },
+    { flipWinding: false }
+  );
+
+  const sleeveMesh = new THREE.Mesh(sleeveGeo, sleeveMat);
+  sleeveMesh.name = `Hoodie_Sleeve_${suffix}`;
+  sleeveMesh.castShadow = true;
+  sleeveMesh.receiveShadow = true;
+  sleeveMesh.userData.stickerZone = isLeft ? 'leftSleeve' : 'rightSleeve';
+  sleeveGeo.computeBoundingBox();
+  sleeveGeo.computeBoundingSphere();
+  group.add(sleeveMesh);
+
+  // Contrasting rolled open cuff lining rim ascending inside the wide bell sleeve mouth
+  const endFrame = frames[frames.length - 1];
+  const linNv = cfg.cloakCuffLiningNv;
+  const linGeo = buildParametricGrid(
+    THREE,
+    nu,
+    linNv,
+    (i, j, nU, nV) => {
+      const uf = i / nU;
+      const vf = j / nV; // 0 = outer bell edge -> 0.35 = rolled rim -> 1.0 = inner sleeve lining up forearm
+      const phi = uf * Math.PI * 2 + phiOffset;
+      let dist, rLat, rFB;
+      if (vf <= 0.35) {
+        const p = vf / 0.35;
+        const ang = p * Math.PI * 0.5;
+        dist = 0.008 * Math.sin(ang);
+        rLat = lerp(0.172, 0.156, 1 - Math.cos(ang));
+        rFB = lerp(0.176, 0.160, 1 - Math.cos(ang));
+      } else {
+        const p = (vf - 0.35) / 0.65;
+        dist = lerp(0.008, -0.145, p);
+        rLat = lerp(0.156, 0.132, p);
+        rFB = lerp(0.160, 0.136, p);
+      }
+      const se = superellipse(phi, rLat, rFB, 2.25);
+      return {
+        x: endFrame.point.x + endFrame.T.x * dist + endFrame.N.x * se.x + endFrame.B.x * se.z,
+        y: endFrame.point.y + endFrame.T.y * dist + endFrame.N.y * se.x + endFrame.B.y * se.z,
+        z: endFrame.point.z + endFrame.T.z * dist + endFrame.N.z * se.x + endFrame.B.z * se.z,
+        u: uf,
+        v: vf,
+      };
+    },
+    { flipWinding: false }
+  );
+
+  const linMesh = new THREE.Mesh(linGeo, liningMat);
+  linMesh.name = `Hoodie_SleeveLining_${suffix}`;
+  linMesh.castShadow = true;
+  linMesh.receiveShadow = true;
+  group.add(linMesh);
+
+  return {
+    group,
+    wristAnchor: {
+      origin: endFrame.point.clone(),
+      T: endFrame.T.clone(),
+      N: endFrame.N.clone(),
+      B: endFrame.B.clone(),
+      side,
+    },
+  };
+}
+
+/**
+ * Builds the full-length center-front contrasting trim placket (liningMat) + metallic
+ * zipper teeth track & slider/pull running from bottom hem (y = 0.252) up to throat collar!
+ */
+function buildCloakZipperGroup(THREE, trimMat, metalMat, isHighCollar, cfg) {
+  const group = new THREE.Group();
+  group.name = 'Hoodie_ZipperGroup';
+
+  const topY = isHighCollar ? 1.652 : 1.606;
+  const yBot = 0.252;
+  const yTorsoTop = 1.604;
+
+  function sampleCloakMidline(vf) {
+    const y = lerp(yBot, topY, clamp(vf, 0, 1));
+    if (y <= yTorsoTop) {
+      let lo = 0.0;
+      let hi = 1.0;
+      for (let iter = 0; iter < 14; iter++) {
+        const mid = 0.5 * (lo + hi);
+        const pt = evalCloakBodySurface(Math.PI * 0.5, mid);
+        if (pt.y < y) lo = mid;
+        else hi = mid;
+      }
+      const vBest = 0.5 * (lo + hi);
+      const pt = evalCloakBodySurface(Math.PI * 0.5, vBest);
+      const nrm = finiteDiffNormal(evalCloakBodySurface, Math.PI * 0.5, clamp(vBest, 0.008, 0.99), 0.0025, 0.002, true);
+      return { x: 0, y: pt.y, z: pt.z, nx: nrm.nx, ny: nrm.ny, nz: nrm.nz };
+    }
+    const p = clamp((y - yTorsoTop) / Math.max(0.01, topY - yTorsoTop), 0, 1);
+    const topPt = evalCloakBodySurface(Math.PI * 0.5, 1.0);
+    return {
+      x: 0,
+      y,
+      z: lerp(topPt.z + 0.008, topPt.z + 0.022, p),
+      nx: 0,
+      ny: 0.14,
+      nz: 0.990,
+    };
+  }
+
+  // 1. Sleek Full-Length Contrasting Vertical Front Placket Trim (uses liningMat!)
+  const trimHalfW = 0.022;
+  const tapeGeo = buildParametricGrid(
+    THREE,
+    cfg.zipperTapeNu,
+    cfg.cloakZipTapeNv,
+    (i, j, nU, nV) => {
+      const uf = i / nU;
+      const vf = j / nV;
+      const uSigned = uf * 2 - 1;
+      const mid = sampleCloakMidline(vf);
+      const edgeTaper = 1 - Math.pow(Math.abs(uSigned), 3.0);
+      const off = lerp(-0.0015, 0.0062, edgeTaper);
+      return {
+        x: uSigned * trimHalfW,
+        y: mid.y + mid.ny * off,
+        z: mid.z + mid.nz * off,
+        u: uf * 0.35,
+        v: vf * 3.0,
+      };
+    },
+    { flipWinding: false }
+  );
+
+  const tapeMesh = new THREE.Mesh(tapeGeo, trimMat);
+  tapeMesh.name = 'Hoodie_ZipperTape';
+  tapeMesh.castShadow = true;
+  tapeMesh.receiveShadow = true;
+  group.add(tapeMesh);
+
+  // 2. Full-Length 3D Brushed Metallic Zipper Teeth Track
+  const trackHalfW = 0.0066;
+  const trackGeo = buildParametricGrid(
+    THREE,
+    cfg.zipperTrackNu,
+    cfg.cloakZipTrackNv,
+    (i, j, nU, nV) => {
+      const uf = i / nU;
+      const vf = j / nV;
+      const uSigned = uf * 2 - 1;
+      const mid = sampleCloakMidline(lerp(0.008, 0.992, vf));
+      const crown = Math.cos(uSigned * Math.PI * 0.5);
+      const toothRidge = cfg.zipperTeethWave
+        ? Math.sin(vf * Math.PI * 92.0 + (uSigned > 0 ? 0.8 : -0.8)) * 0.0016 * crown
+        : 0;
+      const off = 0.0058 + 0.0062 * crown + toothRidge;
+      return {
+        x: uSigned * trackHalfW,
+        y: mid.y + mid.ny * off,
+        z: mid.z + mid.nz * off,
+        u: uf,
+        v: vf,
+      };
+    },
+    { flipWinding: false }
+  );
+
+  const trackMesh = new THREE.Mesh(trackGeo, metalMat);
+  trackMesh.name = 'Hoodie_ZipperTrack';
+  trackMesh.castShadow = true;
+  trackMesh.receiveShadow = true;
+  group.add(trackMesh);
+
+  // 3. Metallic Zipper Slider Carriage & Dangling Pull Tab near upper throat
+  const sliderPt = sampleCloakMidline(isHighCollar ? 0.955 : 0.942);
+  const seg = cfg.zipperBoxSegs;
+
+  const sliderMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.020, 0.024, 0.014, seg, seg, seg),
+    metalMat
+  );
+  sliderMesh.name = 'Hoodie_ZipperSlider';
+  sliderMesh.position.set(
+    0,
+    sliderPt.y + sliderPt.ny * 0.013,
+    sliderPt.z + sliderPt.nz * 0.013
+  );
+  sliderMesh.castShadow = true;
+  sliderMesh.receiveShadow = true;
+  group.add(sliderMesh);
+
+  const pullTabMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.013, 0.044, 0.0055, seg, seg, seg),
+    metalMat
+  );
+  pullTabMesh.name = 'Hoodie_ZipperPullTab';
+  pullTabMesh.position.set(
+    0,
+    sliderPt.y - 0.028 + sliderPt.ny * 0.018,
+    sliderPt.z + 0.008 + sliderPt.nz * 0.018
+  );
+  pullTabMesh.rotation.x = -0.18;
+  pullTabMesh.castShadow = true;
+  pullTabMesh.receiveShadow = true;
+  group.add(pullTabMesh);
+
+  return group;
+}
+
+/**
+ * Builds a dramatic tall sculpted anime High Stand Collar (y = 1.61..1.845) for 'cloak':
+ *   - Outer wall: bodyMat
+ *   - Inner wall + visible upper lip: contrasting liningMat
+ *   - Open V-notch dip right at the front center (+Z) above the zipper
+ *   - Generous flared radius (a_inner ≈ 0.262, b_inner ≈ 0.252) clearing Roblox head (r = 0.210) cleanly!
+ */
+function buildHighStandCollarMesh(THREE, bodyMat, liningMat, cfg) {
+  const nu = cfg.highCollarNu;
+  const nv = cfg.highCollarNv;
+
+  const collarGeo = buildParametricGrid(
+    THREE,
+    nu,
+    nv,
+    (i, j, nU, nV) => {
+      const uf = i / nU;
+      const theta = (1 - uf) * Math.PI * 2;
+      const vf = j / nV; // 0 = outer shoulder base -> 0.50 = tall upper rim crest -> 1.0 = inner contrasting wall
+
+      const sinT = Math.sin(theta);
+      const frontFactor = Math.pow(Math.max(0, sinT), 1.6);
+      // Sleek open center-front V-notch dip above the zipper (+Z)
+      const vNotch = Math.pow(Math.max(0, sinT), 5.0);
+
+      const baseY = 1.666 - 0.064 * frontFactor;
+      // Peaks tall at y ≈ 1.845 around sides/back, dips cleanly to y ≈ 1.665 at front zipper notch!
+      const topY = 1.845 - 0.032 * frontFactor - 0.148 * vNotch;
+
+      const crestV = 0.48;
+      let y, a, b;
+
+      if (vf <= crestV) {
+        // Outer dramatic flaring stand wall (bodyMat)
+        const p = vf / crestV; // 0 (neck base) -> 1 (tall top crest)
+        const ease = smoothstep(0, 1, p);
+        y = lerp(baseY - 0.016, topY, p);
+        a = lerp(0.214, 0.286, ease);
+        b = lerp(0.204, 0.274, ease);
+      } else if (vf <= 0.62) {
+        // Thick plush rolled upper collar lip transitioning from outer wall to inner lining
+        const p = (vf - crestV) / (0.62 - crestV);
+        const ang = p * Math.PI;
+        y = topY + Math.sin(ang) * 0.011;
+        a = lerp(0.286, 0.264, p);
+        b = lerp(0.274, 0.252, p);
+      } else {
+        // Contrasting inner lining wall descending smoothly back to the neck collar base
+        const p = (vf - 0.62) / (1 - 0.62);
+        const ease = smoothstep(0, 1, p);
+        y = lerp(topY, baseY - 0.024, p);
+        a = lerp(0.264, 0.194, ease);
+        b = lerp(0.252, 0.184, ease);
+      }
+
+      const se = superellipse(theta, a, b, 2.15);
+      return {
+        x: se.x,
+        y,
+        z: se.z,
+        u: uf * 2.0,
+        v: vf,
+      };
+    },
+    { flipWinding: false }
+  );
+
+  // Split right on top crest: outer wall = bodyMat (slot 0), rolled upper lip + inner wall = liningMat (slot 1)!
+  const rowStride = nu * 6;
+  const splitRow = Math.max(1, Math.min(nv - 1, Math.round(nv * 0.52)));
+  collarGeo.clearGroups();
+  collarGeo.addGroup(0, splitRow * rowStride, 0);
+  collarGeo.addGroup(splitRow * rowStride, (nv - splitRow) * rowStride, 1);
+
+  const mesh = new THREE.Mesh(collarGeo, [bodyMat, liningMat]);
+  mesh.name = 'Hoodie_HighCollar';
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// ---------------------------------------------------------------------------
 // Dropped-Shoulder Relaxed 3D Sleeves + Sculpted Ribbed Wrist Cuffs
 // ---------------------------------------------------------------------------
 
@@ -1607,7 +2214,7 @@ function buildHoodDownGroup(THREE, bodyMat, liningMat, stitchMat, cfg) {
 // Sculpted 3D Hood — HOOD UP State (Enveloping Roblox R15 Head, Zero Clipping!)
 // ---------------------------------------------------------------------------
 
-function buildHoodUpGroup(THREE, bodyMat, liningMat, stitchMat, cfg) {
+function buildHoodUpGroup(THREE, bodyMat, liningMat, stitchMat, cfg, deepCloak = false) {
   const group = new THREE.Group();
   group.name = 'Hoodie_HoodUpGroup';
 
@@ -1623,28 +2230,26 @@ function buildHoodUpGroup(THREE, bodyMat, liningMat, stitchMat, cfg) {
     const sx = sgnPow(sa, 2 / 2.38);
     const cy = sgnPow(ca, 2 / 2.38);
 
-    // Front face rim coordinates (t = 0)
-    const xRim = (0.298 - wallInset) * sx;
-    const yRim = 1.948 + (0.318 - wallInset) * cy;
-    // Forehead visor overhangs slightly (+0.205), cheeks frame head (+0.138), throat meets collar (+0.216)
-    const foreheadPush = Math.pow(Math.max(0, ca), 1.5) * 0.068;
+    // Front face rim coordinates (t = 0) — deeper dramatic anime cowl overhang for 'cloak-hood'!
+    const extraDepth = deepCloak ? 0.036 : 0.0;
+    const extraCrown = deepCloak ? 0.018 : 0.0;
+    const xRim = (0.298 + (deepCloak ? 0.010 : 0) - wallInset) * sx;
+    const yRim = 1.948 + (0.318 + extraCrown - wallInset) * cy;
+    // Forehead visor overhangs nicely (+0.208 / +0.244 for cloak), cheeks frame head, throat meets collar
+    const foreheadPush = Math.pow(Math.max(0, ca), 1.5) * (0.068 + extraDepth);
     const throatPush = Math.pow(Math.max(0, -ca), 1.8) * 0.078;
-    const zRim = 0.140 + foreheadPush + throatPush - wallInset * 0.32;
+    const zRim = 0.140 + (deepCloak ? 0.018 : 0) + foreheadPush + throatPush - wallInset * 0.32;
 
     // Back center-seam vertical spine curve at t = 1 (strictly in x = 0 plane -> clean real hood seam!)
-    // At ca = +1 (crown back): y = 2.256, z = -0.238
-    // At ca =  0 (mid occiput): y = 1.952, z = -0.354
-    // At ca = -1 (back collar): y = 1.648, z = -0.230
-    const ySpine = 1.952 + (0.304 - wallInset * 0.85) * ca;
-    const zSpine = -0.230 - (0.126 - wallInset * 0.9) * (1 - ca * ca) + wallInset * 0.42;
+    const ySpine = 1.952 + (0.304 + extraCrown - wallInset * 0.85) * ca;
+    const zSpine = -0.230 - (0.126 + (deepCloak ? 0.018 : 0) - wallInset * 0.9) * (1 - ca * ca) + wallInset * 0.42;
 
     // Width envelope swells smoothly around the head temples/sides then tapers cleanly to x = 0 back seam
     const widthCurve = Math.pow(Math.cos(t * Math.PI * 0.5), 0.54) * (1 + 0.165 * Math.sin(t * Math.PI));
     const x = xRim * widthCurve;
 
-    // Crown arch rises gently above forehead to y ≈ 2.310 (outer) / 2.278 (inner) — +0.118 over head top!
-    const crownLift = Math.sin(t * Math.PI) * 0.052 * Math.max(0, ca) * (1 - wallInset * 5.0);
-    // Subtle organic cheek/neck drape flare near bottom collar so it rests naturally on shoulders
+    // Crown arch rises gently above forehead to y ≈ 2.310 (outer) / 2.336 (cloak-hood)
+    const crownLift = Math.sin(t * Math.PI) * (0.052 + extraCrown * 0.5) * Math.max(0, ca) * (1 - wallInset * 5.0);
     const neckDrape = Math.sin(t * Math.PI) * 0.012 * Math.pow(Math.max(0, -ca), 1.6);
     const y = lerp(yRim, ySpine, smoothstep(0, 1, t)) + crownLift - neckDrape;
 
@@ -1652,9 +2257,9 @@ function buildHoodUpGroup(THREE, bodyMat, liningMat, stitchMat, cfg) {
     const zArch = Math.pow(Math.sin(t * Math.PI * 0.5), 0.92);
     let z = lerp(zRim, zSpine, zArch);
 
-    // Subtle structured crown peak ridge along top-back seam (authentic streetwear heavyweight hood feel)
+    // Subtle structured crown peak ridge along top-back seam (deeper dramatic anime cowl point for cloak!)
     const peakMask = Math.pow(Math.max(0, ca), 3.0) * smoothstep(0.55, 1.0, t);
-    z -= peakMask * 0.018 * (1 - wallInset * 10);
+    z -= peakMask * (deepCloak ? 0.032 : 0.018) * (1 - wallInset * 10);
 
     return { x, y, z };
   }
@@ -2255,6 +2860,7 @@ export function createRobloxHoodie(THREE, textures = {}, options = {}) {
   const detailLevel = state.detailLevel === 'hd' ? 'hd' : 'ugc';
   const garmentType = GARMENT_META[state.garmentType] ? state.garmentType : 'hoodie';
   const hasHood = GARMENT_META[garmentType].hasHood;
+  const isCloak = garmentType === 'cloak-hood' || garmentType === 'cloak';
   const isZipJacket = garmentType === 'jacket-hood' || garmentType === 'jacket';
 
   state.detailLevel = detailLevel;
@@ -2333,12 +2939,14 @@ export function createRobloxHoodie(THREE, textures = {}, options = {}) {
     pocketInteriorMat,
   ];
 
-  // --- 2. Assemble 3D Hoodie Group (Cleanly Exportable to GLB/OBJ) ---
+  // --- 2. Assemble 3D Garment Group (Cleanly Exportable to GLB/OBJ) ---
   const hoodieGroup = new THREE.Group();
   hoodieGroup.name = 'Roblox3DHoodie';
 
-  // Sculpted Torso Shell (Front Panel + Back Panel with shared analytical seam normals)
-  const torsoGeo = buildTorsoGeometry(THREE, detailCfg);
+  // Sculpted Torso or Full-Length Flared A-Line Cloak Body Shell (Front +Z group 0, Back -Z group 1)
+  const torsoGeo = isCloak
+    ? buildCloakBodyGeometry(THREE, detailCfg)
+    : buildTorsoGeometry(THREE, detailCfg);
   torsoGeo.computeBoundingBox();
   torsoGeo.computeBoundingSphere();
   const torsoMesh = new THREE.Mesh(torsoGeo, [
@@ -2357,71 +2965,112 @@ export function createRobloxHoodie(THREE, textures = {}, options = {}) {
   neckLinerMesh.receiveShadow = true;
   hoodieGroup.add(neckLinerMesh);
 
-  // Sculpted Fluted Waist Ribbed Hem
-  const waistRibMesh = new THREE.Mesh(buildWaistRibGeometry(THREE, detailCfg), materials.rib);
-  waistRibMesh.name = 'Hoodie_WaistRib';
-  waistRibMesh.castShadow = true;
-  waistRibMesh.receiveShadow = true;
-  hoodieGroup.add(waistRibMesh);
-
-  // Front Pockets & Optional Center 3D Metallic Zipper
-  if (garmentType === 'hoodie') {
-    const kangarooPocket = buildKangarooPocketGroup(
-      THREE,
-      materials.pocket,
-      pocketInteriorMat,
-      materials.stitch,
-      detailCfg
-    );
-    hoodieGroup.add(kangarooPocket);
-  } else if (isZipJacket) {
-    const splitPockets = buildSplitPocketsGroup(
-      THREE,
-      materials.pocket,
-      pocketInteriorMat,
-      materials.stitch,
-      detailCfg
-    );
-    hoodieGroup.add(splitPockets);
-
-    const zipperGroup = buildZipperGroup(
-      THREE,
-      materials.rib,
-      materials.aglet,
-      garmentType === 'jacket',
-      detailCfg
-    );
-    hoodieGroup.add(zipperGroup);
-  }
-
-  // Left (+X) & Right (-X) Dropped-Shoulder Sleeves (independent materials!) + Ribbed Cuffs
-  const rightSleeve = buildSleeveAssembly(THREE, -1, materials.rightSleeve, materials.rib, materials.stitch, detailCfg);
-  const leftSleeve = buildSleeveAssembly(THREE, 1, materials.leftSleeve, materials.rib, materials.stitch, detailCfg);
-  hoodieGroup.add(rightSleeve.group);
-  hoodieGroup.add(leftSleeve.group);
-
-  // Hooded Garments ('hoodie' & 'jacket-hood') vs Hoodless Ribbed Collars ('crewneck' & 'jacket')
+  let rightSleeve;
+  let leftSleeve;
   let hoodDownGroup = null;
   let hoodUpGroup = null;
 
-  if (hasHood) {
-    hoodDownGroup = buildHoodDownGroup(THREE, materials.body, materials.lining, materials.stitch, detailCfg);
-    hoodUpGroup = buildHoodUpGroup(THREE, materials.body, materials.lining, materials.stitch, detailCfg);
-    hoodieGroup.add(hoodDownGroup);
-    hoodieGroup.add(hoodUpGroup);
+  if (isCloak) {
+    // Full-Length Flared A-Line Cloak: NO waist rib, NO pockets, NO drawstrings!
+    // Contrasting rolled inner skirt hem lining + wide open flared bell sleeves + full-length zipper trim!
+    const hemLiningMesh = new THREE.Mesh(
+      buildCloakHemLiningGeometry(THREE, detailCfg),
+      materials.lining
+    );
+    hemLiningMesh.name = 'Hoodie_CloakHemLining';
+    hemLiningMesh.castShadow = true;
+    hemLiningMesh.receiveShadow = true;
+    hoodieGroup.add(hemLiningMesh);
 
-    const drawstringsGroup = buildDrawstringsGroup(
+    const cloakZipper = buildCloakZipperGroup(
       THREE,
-      materials.drawstring,
+      materials.lining,
       materials.aglet,
-      pocketInteriorMat,
+      garmentType === 'cloak',
       detailCfg
     );
-    hoodieGroup.add(drawstringsGroup);
+    hoodieGroup.add(cloakZipper);
+
+    rightSleeve = buildCloakSleeveAssembly(THREE, -1, materials.rightSleeve, materials.lining, detailCfg);
+    leftSleeve = buildCloakSleeveAssembly(THREE, 1, materials.leftSleeve, materials.lining, detailCfg);
+    hoodieGroup.add(rightSleeve.group);
+    hoodieGroup.add(leftSleeve.group);
+
+    if (hasHood) {
+      hoodDownGroup = buildHoodDownGroup(THREE, materials.body, materials.lining, materials.stitch, detailCfg);
+      hoodUpGroup = buildHoodUpGroup(THREE, materials.body, materials.lining, materials.stitch, detailCfg, true);
+      hoodieGroup.add(hoodDownGroup);
+      hoodieGroup.add(hoodUpGroup);
+    } else {
+      const highCollarMesh = buildHighStandCollarMesh(
+        THREE,
+        materials.body,
+        materials.lining,
+        detailCfg
+      );
+      hoodieGroup.add(highCollarMesh);
+    }
   } else {
-    const collarStyle = garmentType === 'jacket' ? 'bomber' : 'crewneck';
-    const ribCollarMesh = buildRibCollarMesh(THREE, collarStyle, materials.rib, detailCfg);
-    hoodieGroup.add(ribCollarMesh);
+    // Standard Streetwear Tops: Hoodie, Crewneck, Zip Hooded Jacket, Bomber Jacket
+    const waistRibMesh = new THREE.Mesh(buildWaistRibGeometry(THREE, detailCfg), materials.rib);
+    waistRibMesh.name = 'Hoodie_WaistRib';
+    waistRibMesh.castShadow = true;
+    waistRibMesh.receiveShadow = true;
+    hoodieGroup.add(waistRibMesh);
+
+    if (garmentType === 'hoodie') {
+      const kangarooPocket = buildKangarooPocketGroup(
+        THREE,
+        materials.pocket,
+        pocketInteriorMat,
+        materials.stitch,
+        detailCfg
+      );
+      hoodieGroup.add(kangarooPocket);
+    } else if (isZipJacket) {
+      const splitPockets = buildSplitPocketsGroup(
+        THREE,
+        materials.pocket,
+        pocketInteriorMat,
+        materials.stitch,
+        detailCfg
+      );
+      hoodieGroup.add(splitPockets);
+
+      const zipperGroup = buildZipperGroup(
+        THREE,
+        materials.rib,
+        materials.aglet,
+        garmentType === 'jacket',
+        detailCfg
+      );
+      hoodieGroup.add(zipperGroup);
+    }
+
+    rightSleeve = buildSleeveAssembly(THREE, -1, materials.rightSleeve, materials.rib, materials.stitch, detailCfg);
+    leftSleeve = buildSleeveAssembly(THREE, 1, materials.leftSleeve, materials.rib, materials.stitch, detailCfg);
+    hoodieGroup.add(rightSleeve.group);
+    hoodieGroup.add(leftSleeve.group);
+
+    if (hasHood) {
+      hoodDownGroup = buildHoodDownGroup(THREE, materials.body, materials.lining, materials.stitch, detailCfg);
+      hoodUpGroup = buildHoodUpGroup(THREE, materials.body, materials.lining, materials.stitch, detailCfg, false);
+      hoodieGroup.add(hoodDownGroup);
+      hoodieGroup.add(hoodUpGroup);
+
+      const drawstringsGroup = buildDrawstringsGroup(
+        THREE,
+        materials.drawstring,
+        materials.aglet,
+        pocketInteriorMat,
+        detailCfg
+      );
+      hoodieGroup.add(drawstringsGroup);
+    } else {
+      const collarStyle = garmentType === 'jacket' ? 'bomber' : 'crewneck';
+      const ribCollarMesh = buildRibCollarMesh(THREE, collarStyle, materials.rib, detailCfg);
+      hoodieGroup.add(ribCollarMesh);
+    }
   }
 
   // --- 3. Assemble Stylized Roblox R15 Mannequin ---

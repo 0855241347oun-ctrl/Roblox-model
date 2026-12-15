@@ -93,19 +93,14 @@
         </button>
       </nav>
 
-      <!-- Right: Live UGC Telemetry + Detail Toggle + Export Modal CTA + Right Collapse -->
+      <!-- Right: Live UGC Telemetry Badge + Export Modal CTA + Right Collapse -->
       <div class="topbar-right">
         <div class="topbar-ugc-group">
           <div id="brand-telemetry" class="brand-telemetry is-ugc-pass tabular-nums" title="จำนวน Triangles ของตัวเสื้อ (เกณฑ์ Roblox UGC ไม่เกิน 4,000 Tris)">
             <span class="telemetry-dot" aria-hidden="true"></span>
             <span id="telemetry-tris">0 / 4,000 Tris</span>
-          </div>
-
-          <span class="topbar-divider" aria-hidden="true"></span>
-
-          <div class="detail-switcher" role="radiogroup" aria-label="ระดับความละเอียดเมช 3 มิติ">
-            <button type="button" class="detail-opt" role="radio" aria-checked="true" data-detail-level="ugc" title="โหมด Roblox UGC ไม่เกิน 4,000 Tris">UGC ≤4K</button>
-            <button type="button" class="detail-opt" role="radio" aria-checked="false" data-detail-level="hd" title="โหมดความละเอียดสูง Studio HD (~30K Tris)">HD 30K</button>
+            <span class="telemetry-sep" aria-hidden="true">·</span>
+            <span class="telemetry-badge-text">UGC Pass</span>
           </div>
         </div>
 
@@ -834,7 +829,6 @@
                 </svg>
                 <span id="ugc-budget-status-text">ผ่านเกณฑ์ Roblox UGC Marketplace</span>
               </span>
-              <button id="btn-export-switch-ugc" type="button" class="ugc-switch-inline-btn" hidden>สลับเป็น UGC ≤4K</button>
             </div>
           </div>
 

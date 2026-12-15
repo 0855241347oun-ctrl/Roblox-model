@@ -59,6 +59,8 @@ from mathutils import Vector
 #   "crewneck"    -> Crewneck Sweatshirt (ribbed crewneck collar, hoodless, clean front)
 #   "jacket-hood" -> Zip Hooded Jacket (center metallic zipper + pull, split pockets, hood)
 #   "jacket"      -> Bomber Jacket (stand ribbed bomber collar, center zipper + pull, split pockets)
+#   "cloak-hood"  -> Hooded Long Cloak (flared A-line coat, wide open sleeves, full zipper trim, deep hood)
+#   "cloak"       -> High-Collar Cloak (flared A-line coat, wide open sleeves, full zipper trim, tall stand collar)
 GARMENT_TYPE = "hoodie"
 
 # Detail tier preset:
@@ -94,6 +96,17 @@ DETAIL_PRESETS = {
         "zip_track_nu": 3,
         "zip_track_nv": 12,
         "zip_teeth_wave": False,
+        "cloak_nu": 28,
+        "cloak_nv": 17,
+        "cloak_hem_nu": 24,
+        "cloak_hem_nv": 3,
+        "cloak_sleeve_nu": 13,
+        "cloak_sleeve_nv": 15,
+        "cloak_cuff_lin_nv": 3,
+        "cloak_zip_tape_nv": 16,
+        "cloak_zip_track_nv": 16,
+        "high_collar_nu": 22,
+        "high_collar_nv": 8,
         "sleeve_nu": 13,
         "sleeve_nv": 14,
         "cuff_nu": 13,
@@ -145,6 +158,17 @@ DETAIL_PRESETS = {
         "zip_track_nu": 5,
         "zip_track_nv": 64,
         "zip_teeth_wave": True,
+        "cloak_nu": 64,
+        "cloak_nv": 42,
+        "cloak_hem_nu": 64,
+        "cloak_hem_nv": 8,
+        "cloak_sleeve_nu": 32,
+        "cloak_sleeve_nv": 34,
+        "cloak_cuff_lin_nv": 8,
+        "cloak_zip_tape_nv": 48,
+        "cloak_zip_track_nv": 96,
+        "high_collar_nu": 48,
+        "high_collar_nv": 16,
         "sleeve_nu": 32,
         "sleeve_nv": 34,
         "cuff_nu": 40,
@@ -176,7 +200,7 @@ CONFIG = {
     # Clear existing scene objects before generating
     "CLEAR_SCENE": True,
 
-    # Garment style ("hoodie" | "crewneck" | "jacket-hood" | "jacket")
+    # Garment style ("hoodie" | "crewneck" | "jacket-hood" | "jacket" | "cloak-hood" | "cloak")
     "GARMENT_TYPE": GARMENT_TYPE,
 
     # Detail mode ("UGC_4K" <= 3,800 tris single mesh | "STUDIO_HD" high-poly + Subsurf)
@@ -1400,35 +1424,37 @@ def build_hood_down(col, mats, dcfg: dict):
     return collar, drape
 
 
-def build_hood_up(col, mats, dcfg: dict):
+def build_hood_up(col, mats, dcfg: dict, deep_cloak: bool = False):
     """Builds the sculpted double-walled Hood Up with rolled face rim & inner lining."""
     def eval_hood_surface(alpha: float, t: float, inset: float = 0.0):
         sa, ca = math.sin(alpha), math.cos(alpha)
         sx = sgn_pow(sa, 2.0 / 2.38)
         cy = sgn_pow(ca, 2.0 / 2.38)
 
-        x_rim = (0.298 - inset) * sx
-        y_rim = 1.948 + (0.318 - inset) * cy
+        extra_d = 0.036 if deep_cloak else 0.0
+        extra_c = 0.018 if deep_cloak else 0.0
+        x_rim = (0.298 + (0.010 if deep_cloak else 0.0) - inset) * sx
+        y_rim = 1.948 + (0.318 + extra_c - inset) * cy
         z_rim = (
-            0.140
-            + (max(0.0, ca) ** 1.5) * 0.068
+            0.140 + (0.018 if deep_cloak else 0.0)
+            + (max(0.0, ca) ** 1.5) * (0.068 + extra_d)
             + (max(0.0, -ca) ** 1.8) * 0.078
             - inset * 0.32
         )
 
-        y_spine = 1.952 + (0.304 - inset * 0.85) * ca
-        z_spine = -0.230 - (0.126 - inset * 0.9) * (1.0 - ca * ca) + inset * 0.42
+        y_spine = 1.952 + (0.304 + extra_c - inset * 0.85) * ca
+        z_spine = -0.230 - (0.126 + (0.018 if deep_cloak else 0.0) - inset * 0.9) * (1.0 - ca * ca) + inset * 0.42
 
         w_curve = (math.cos(t * math.pi * 0.5) ** 0.54) * (1.0 + 0.165 * math.sin(t * math.pi))
         x = x_rim * w_curve
-        crown_lift = math.sin(t * math.pi) * 0.052 * max(0.0, ca) * (1.0 - inset * 5.0)
+        crown_lift = math.sin(t * math.pi) * (0.052 + extra_c * 0.5) * max(0.0, ca) * (1.0 - inset * 5.0)
         neck_drape = math.sin(t * math.pi) * 0.012 * (max(0.0, -ca) ** 1.6)
         y = lerp(y_rim, y_spine, smoothstep(0.0, 1.0, t)) + crown_lift - neck_drape
 
         z_arch = math.sin(t * math.pi * 0.5) ** 0.92
         z = lerp(z_rim, z_spine, z_arch)
         peak = (max(0.0, ca) ** 3.0) * smoothstep(0.55, 1.0, t)
-        z -= peak * 0.018 * (1.0 - inset * 10.0)
+        z -= peak * (0.032 if deep_cloak else 0.018) * (1.0 - inset * 10.0)
         return x, y, z
 
     nu = dcfg["hu_nu"]
@@ -1615,6 +1641,354 @@ def build_drawstrings_and_hardware(col, mats, dcfg: dict):
     return created
 
 
+def eval_cloak_body_surface(theta: float, v: float):
+    """Evaluates the full-length A-line flared anime cloak body (y = 0.240..1.672)."""
+    vc = clamp(v, 0.0, 1.0)
+    sin_t, cos_t = math.sin(theta), math.cos(theta)
+
+    if vc >= 0.44:
+        vu = (vc - 0.44) / 0.56
+        if vu <= 0.76:
+            p = vu / 0.76
+            a = lerp(0.445, 0.482, smoothstep(0.0, 1.0, p))
+            b = lerp(0.278, 0.282, smoothstep(0.0, 1.0, p))
+            n = 2.66
+            y = 0.955 + p * 0.585
+        else:
+            p = (vu - 0.76) / 0.24
+            ang = p * math.pi * 0.5
+            a = lerp(0.184, 0.482, math.cos(ang) ** 0.72)
+            b = lerp(0.172, 0.282, math.cos(ang) ** 0.82)
+            n = lerp(2.66, 2.05, smoothstep(0.15, 0.95, p))
+            front_f = max(0.0, sin_t) ** 1.65
+            side_d = (abs(cos_t) ** 2.0) * math.sin(p * math.pi) * 0.022
+            y = 1.540 + ((1.672 - 0.068 * front_f) - 1.540) * math.sin(ang) - side_d
+
+        x, z = superellipse(theta, a, b, n)
+        z += 0.014 * (max(0.0, sin_t) ** 2.0) * math.exp(-(((vu - 0.56) / 0.23) ** 2))
+        z -= 0.010 * (max(0.0, -sin_t) ** 2.0) * math.exp(-(((vu - 0.60) / 0.23) ** 2))
+        sh_f = math.exp(-(((vu - 0.74) / 0.10) ** 2)) * (abs(cos_t) ** 3.0)
+        x += (-1.0 if x < 0.0 else 1.0) * sh_f * 0.008
+        return x, y, z
+
+    skirt_t = vc / 0.44
+    flare = (1.0 - skirt_t) ** 1.28
+    a = 0.445 + 0.105 * flare
+    b = 0.278 + 0.092 * flare
+    n = lerp(2.38, 2.66, skirt_t)
+    y = lerp(0.240, 0.955, skirt_t)
+    x, z = superellipse(theta, a, b, n)
+
+    front_flat = 1.0 - 0.85 * (max(0.0, sin_t) ** 6.0)
+    pleat = (math.cos(theta * 6.0) * 0.0115 + math.sin(theta * 4.0 + 0.4) * 0.0045) * ((1.0 - skirt_t) ** 1.35) * front_flat
+    r_len = math.hypot(x, z) or 1.0
+    return x + (x / r_len) * pleat, y, z + (z / r_len) * pleat
+
+
+def build_cloak_body(col, mats, dcfg: dict):
+    """Builds the full-length watertight A-line cloak shell + contrasting bottom inner skirt hem lining."""
+    nu = dcfg["cloak_nu"]
+    if nu % 2 != 0:
+        nu += 1
+    nv = dcfg["cloak_nv"]
+    half_nu = nu // 2
+    a_ref = 0.515
+    y_min, y_max = 0.240, 1.668
+
+    mesh = bpy.data.meshes.new("Hoodie_Torso")
+    body = bpy.data.objects.new("Hoodie_Torso", mesh)
+    col.objects.link(body)
+    mesh.materials.append(mats["front"])
+    mesh.materials.append(mats["back"])
+
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    verts = [[None] * nu for _ in range(nv + 1)]
+    coords = [[(0.0, 0.0, 0.0)] * (nu + 1) for _ in range(nv + 1)]
+
+    for j in range(nv + 1):
+        vp = j / nv
+        for i in range(nu + 1):
+            if i <= half_nu:
+                theta = math.pi * (1.0 - i / half_nu)
+            else:
+                theta = math.pi * (2.0 - (i - half_nu) / half_nu)
+            x, y, z = eval_cloak_body_surface(theta, vp)
+            coords[j][i] = (x, y, z)
+            if i < nu:
+                verts[j][i] = bm.verts.new(to_blender(x, y, z))
+
+    def panel_uv(is_front: bool, l_col: int, j_row: int):
+        t = l_col / half_nu
+        x, y, _z = coords[j_row][l_col if is_front else (half_nu + l_col)]
+        u = clamp(0.5 + (0.38 if is_front else -0.38) * (x / a_ref) + 0.12 * (2.0 * t - 1.0), 0.001, 0.999)
+        return (u, clamp((y - y_min) / (y_max - y_min), 0.001, 0.999))
+
+    for j in range(nv):
+        for i in range(nu):
+            is_front = i < half_nu
+            li = i if is_front else (i - half_nu)
+            inext = (i + 1) % nu
+            face = bm.faces.new((verts[j][i], verts[j][inext], verts[j + 1][inext], verts[j + 1][i]))
+            face.smooth = True
+            face.material_index = 0 if is_front else 1
+            for loop, uvv in zip(
+                face.loops,
+                (
+                    panel_uv(is_front, li, j),
+                    panel_uv(is_front, li + 1, j),
+                    panel_uv(is_front, li + 1, j + 1),
+                    panel_uv(is_front, li, j + 1),
+                ),
+            ):
+                loop[uv_layer].uv = uvv
+
+    bm.edges.ensure_lookup_table()
+    for j in range(nv):
+        for sc in (0, half_nu):
+            e = bm.edges.get((verts[j][sc], verts[j + 1][sc]))
+            if e is not None:
+                e.seam = True
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    set_smooth_shading(body)
+
+    # Folded contrasting inner skirt hem lining
+    def eval_hem(i, j, n_u, n_v):
+        uf, vf = i / n_u, j / n_v
+        theta = (1.0 - uf) * math.tau
+        px, py, pz = eval_cloak_body_surface(theta, lerp(0.0, 0.11, vf))
+        inset = lerp(0.004, 0.024, math.sin(vf * math.pi * 0.5))
+        r = math.hypot(px, pz) or 1.0
+        return px - (px / r) * inset, py + (-0.004 if j == 0 else 0.0), pz - (pz / r) * inset, uf * 2.0, vf
+
+    hem_lin = build_quad_grid_object(
+        "Hoodie_CloakHemLining",
+        dcfg["cloak_hem_nu"],
+        dcfg["cloak_hem_nv"],
+        eval_hem,
+        col,
+        materials=mats["lining"],
+        flip_winding=True,
+        wrap_u=True,
+    )
+
+    # Inner neck throat liner
+    def eval_liner(i, j, n_u, n_v):
+        t, vf = i / n_u, j / n_v
+        tx, ty, tz = eval_cloak_body_surface((1.0 - t) * math.tau, 1.0)
+        sc = lerp(0.86, 0.985, vf)
+        return tx * sc, ty - (1.0 - vf) * 0.085, tz * sc, t * 2.0, vf
+
+    neck_lin = build_quad_grid_object(
+        "Hoodie_NeckLiner",
+        dcfg["neck_nu"],
+        dcfg["neck_nv"],
+        eval_liner,
+        col,
+        materials=mats["lining"],
+        flip_winding=True,
+        wrap_u=True,
+    )
+    return body, neck_lin, hem_lin
+
+
+def build_cloak_sleeve(side: int, col, mats, dcfg: dict):
+    """Builds wide open flared anime cloak sleeves with contrasting inner cuff lining."""
+    sfx = "L" if side > 0 else "R"
+    s_mat = mats["sleeve_left"] if side > 0 else mats["sleeve_right"]
+    pts = [
+        Vector((side * 0.305, 1.452, -0.008)),
+        Vector((side * 0.415, 1.444, -0.008)),
+        Vector((side * 0.500, 1.390, -0.011)),
+        Vector((side * 0.562, 1.272, -0.016)),
+        Vector((side * 0.598, 1.138, -0.018)),
+        Vector((side * 0.628, 0.968,  0.014)),
+        Vector((side * 0.644, 0.828,  0.036)),
+    ]
+    nu, nv = dcfg["cloak_sleeve_nu"], dcfg["cloak_sleeve_nv"]
+    frames = compute_sleeve_frames(pts, nv)
+    phi_off = math.pi if side > 0 else 0.0
+
+    def eval_sl(i, j, n_u, n_v):
+        uf, t = i / n_u, j / n_v
+        phi = uf * math.tau + phi_off
+        pt, _tv, nv_v, bv_v = frames[j]
+        if t < 0.06:
+            sc = max(0.015, math.sin((t / 0.06) * math.pi * 0.5))
+            r_lat, r_fb = 0.114 * sc, 0.128 * sc
+        elif t < 0.30:
+            p = smoothstep(0.0, 1.0, (t - 0.06) / 0.24)
+            r_lat, r_fb = lerp(0.114, 0.148, p), lerp(0.128, 0.158, p)
+        elif t < 0.68:
+            p = (t - 0.30) / 0.38
+            r_lat, r_fb = lerp(0.148, 0.152, p), 0.158
+        else:
+            p = smoothstep(0.0, 1.0, (t - 0.68) / 0.32)
+            r_lat, r_fb = lerp(0.152, 0.172, p), lerp(0.158, 0.176, p)
+        dn, db = superellipse(phi, r_lat, r_fb, 2.25)
+        pos = pt + nv_v * dn + bv_v * db
+        return pos.x, pos.y, pos.z, 1.0 - uf, 1.0 - t
+
+    sl_obj = build_quad_grid_object(
+        f"Hoodie_Sleeve_{sfx}",
+        nu,
+        nv,
+        eval_sl,
+        col,
+        materials=s_mat,
+        flip_winding=False,
+        wrap_u=True,
+        seam_cols=[0],
+    )
+
+    end_pt, end_t, end_n, end_b = frames[-1]
+
+    def eval_lin(i, j, n_u, n_v):
+        uf, vf = i / n_u, j / n_v
+        phi = uf * math.tau + phi_off
+        if vf <= 0.35:
+            ang = (vf / 0.35) * math.pi * 0.5
+            dist = 0.008 * math.sin(ang)
+            rl, rf = lerp(0.172, 0.156, 1.0 - math.cos(ang)), lerp(0.176, 0.160, 1.0 - math.cos(ang))
+        else:
+            p = (vf - 0.35) / 0.65
+            dist = lerp(0.008, -0.145, p)
+            rl, rf = lerp(0.156, 0.132, p), lerp(0.160, 0.136, p)
+        dn, db = superellipse(phi, rl, rf, 2.25)
+        pos = end_pt + end_t * dist + end_n * dn + end_b * db
+        return pos.x, pos.y, pos.z, uf, vf
+
+    lin_obj = build_quad_grid_object(
+        f"Hoodie_SleeveLining_{sfx}",
+        nu,
+        dcfg["cloak_cuff_lin_nv"],
+        eval_lin,
+        col,
+        materials=mats["lining"],
+        flip_winding=False,
+        wrap_u=True,
+    )
+    return sl_obj, lin_obj, (end_pt, end_t, end_n, end_b, side)
+
+
+def build_cloak_zipper(col, mats, is_high_collar: bool, dcfg: dict):
+    """Builds full-length contrasting center front trim placket (lining) + metallic zipper."""
+    top_y = 1.652 if is_high_collar else 1.606
+    y_bot, y_torso_top = 0.252, 1.604
+    created = []
+
+    def sample_mid(vf: float):
+        y = lerp(y_bot, top_y, clamp(vf, 0.0, 1.0))
+        if y <= y_torso_top:
+            lo, hi = 0.0, 1.0
+            for _ in range(14):
+                mid = 0.5 * (lo + hi)
+                _, py, _ = eval_cloak_body_surface(math.pi * 0.5, mid)
+                if py < y:
+                    lo = mid
+                else:
+                    hi = mid
+            vb = 0.5 * (lo + hi)
+            p0 = Vector(eval_cloak_body_surface(math.pi * 0.5, max(0.005, vb - 0.002)))
+            p1 = Vector(eval_cloak_body_surface(math.pi * 0.5, min(0.995, vb + 0.002)))
+            pt_l = Vector(eval_cloak_body_surface(math.pi * 0.5 - 0.0025, vb))
+            pt_r = Vector(eval_cloak_body_surface(math.pi * 0.5 + 0.0025, vb))
+            n = (pt_l - pt_r).cross(p1 - p0).normalized()
+            return Vector(eval_cloak_body_surface(math.pi * 0.5, vb)), n
+        p = clamp((y - y_torso_top) / max(0.01, top_y - y_torso_top), 0.0, 1.0)
+        _, _, tz = eval_cloak_body_surface(math.pi * 0.5, 1.0)
+        return Vector((0.0, y, lerp(tz + 0.008, tz + 0.022, p))), Vector((0.0, 0.14, 0.99)).normalized()
+
+    def eval_tape(i, j, n_u, n_v):
+        uf, vf = i / n_u, j / n_v
+        u_s = uf * 2.0 - 1.0
+        pt, nrm = sample_mid(vf)
+        p_out = pt + nrm * lerp(-0.0015, 0.0062, 1.0 - (abs(u_s) ** 3.0))
+        return u_s * 0.022, p_out.y, p_out.z, uf * 0.35, vf * 3.0
+
+    created.append(build_quad_grid_object("Hoodie_ZipperTape", dcfg["zip_tape_nu"], dcfg["cloak_zip_tape_nv"], eval_tape, col, materials=mats["lining"]))
+
+    def eval_track(i, j, n_u, n_v):
+        uf, vf = i / n_u, j / n_v
+        u_s = uf * 2.0 - 1.0
+        pt, nrm = sample_mid(lerp(0.008, 0.992, vf))
+        crown = math.cos(u_s * math.pi * 0.5)
+        wave = math.sin(vf * math.pi * 92.0 + (0.8 if u_s > 0.0 else -0.8)) * 0.0016 * crown if dcfg["zip_teeth_wave"] else 0.0
+        p_out = pt + nrm * (0.0058 + 0.0062 * crown + wave)
+        return u_s * 0.0066, p_out.y, p_out.z, uf, vf
+
+    created.append(build_quad_grid_object("Hoodie_ZipperTrack", dcfg["zip_track_nu"], dcfg["cloak_zip_track_nv"], eval_track, col, materials=mats["metal"]))
+
+    s_pt, s_nrm = sample_mid(0.955 if is_high_collar else 0.942)
+    for b_name, dims, pos_three, rot_x in (
+        ("Hoodie_ZipperSlider", (0.020, 0.014, 0.024), s_pt + s_nrm * 0.013, 0.0),
+        ("Hoodie_ZipperPullTab", (0.013, 0.0055, 0.044), Vector((0.0, s_pt.y - 0.028, s_pt.z + 0.008)) + s_nrm * 0.018, -0.18),
+    ):
+        bm_b = bmesh.new()
+        bmesh.ops.create_cube(bm_b, size=1.0)
+        for v in bm_b.verts:
+            v.co.x *= dims[0]
+            v.co.y *= dims[1]
+            v.co.z *= dims[2]
+        bm_mesh = bpy.data.meshes.new(b_name)
+        bm_b.to_mesh(bm_mesh)
+        bm_b.free()
+        bm_mesh.materials.append(mats["metal"])
+        b_obj = bpy.data.objects.new(b_name, bm_mesh)
+        col.objects.link(b_obj)
+        b_obj.location = to_blender(pos_three.x, pos_three.y, pos_three.z)
+        b_obj.rotation_euler = (rot_x, 0.0, 0.0)
+        set_smooth_shading(b_obj)
+        created.append(b_obj)
+
+    return created
+
+
+def build_high_stand_collar(col, mats, dcfg: dict):
+    """Builds a dramatic tall sculpted anime High Stand Collar (y = 1.61..1.845) with V-notch & inner lining."""
+    nu, nv = dcfg["high_collar_nu"], dcfg["high_collar_nv"]
+    split_row = max(1, min(nv - 1, int(round(nv * 0.52))))
+
+    def eval_hc(i, j, n_u, n_v):
+        uf, vf = i / n_u, j / n_v
+        theta = (1.0 - uf) * math.tau
+        sin_t = math.sin(theta)
+        front_f = max(0.0, sin_t) ** 1.6
+        v_notch = max(0.0, sin_t) ** 5.0
+        base_y = 1.666 - 0.064 * front_f
+        top_y = 1.845 - 0.032 * front_f - 0.148 * v_notch
+
+        if vf <= 0.48:
+            p = vf / 0.48
+            y = lerp(base_y - 0.016, top_y, p)
+            a, b = lerp(0.214, 0.286, smoothstep(0.0, 1.0, p)), lerp(0.204, 0.274, smoothstep(0.0, 1.0, p))
+        elif vf <= 0.62:
+            p = (vf - 0.48) / 0.14
+            y = top_y + math.sin(p * math.pi) * 0.011
+            a, b = lerp(0.286, 0.264, p), lerp(0.274, 0.252, p)
+        else:
+            p = (vf - 0.62) / 0.38
+            y = lerp(top_y, base_y - 0.024, p)
+            a, b = lerp(0.264, 0.194, smoothstep(0.0, 1.0, p)), lerp(0.252, 0.184, smoothstep(0.0, 1.0, p))
+
+        sx, sz = superellipse(theta, a, b, 2.15)
+        return sx, y, sz, uf * 2.0, vf
+
+    return build_quad_grid_object(
+        "Hoodie_HighCollar",
+        nu,
+        nv,
+        eval_hc,
+        col,
+        materials=[mats["body"], mats["lining"]],
+        flip_winding=False,
+        wrap_u=True,
+        mat_index_fn=lambda _i, j, _nu, _nv: 0 if j < split_row else 1,
+    )
+
+
 # =============================================================================
 # STYLIZED ROBLOX R15 REFERENCE MANNEQUIN (PROPORTION CHECK)
 # =============================================================================
@@ -1738,22 +2112,24 @@ def classify_rig_zone(name: str) -> str:
         return "collar"
     if "HoodUp" in name:
         return "hood_up"
-    if "HoodDown" in name or "NeckLiner" in name or "CrewneckCollar" in name or "BomberCollar" in name:
+    if "HoodDown" in name or "NeckLiner" in name or "CrewneckCollar" in name or "BomberCollar" in name or "HighCollar" in name:
         return "collar"
+    if "CloakHemLining" in name:
+        return "cloak_skirt"
     if "ZipperSlider" in name or "ZipperPull" in name:
         return "zipper_pull"
     if "Zipper" in name:
         return "zipper"
     if "Drawstring" in name or "Grommet" in name or "Aglet" in name:
         return "drawstring"
+    if "SleeveLining_L" in name or "Cuff_L" in name:
+        return "cuff_left"
+    if "SleeveLining_R" in name or "Cuff_R" in name:
+        return "cuff_right"
     if "Sleeve_L" in name:
         return "sleeve_left"
     if "Sleeve_R" in name:
         return "sleeve_right"
-    if "Cuff_L" in name:
-        return "cuff_left"
-    if "Cuff_R" in name:
-        return "cuff_right"
     if "WaistRib" in name:
         return "waist_rib"
     if "KangarooPocket" in name or "SplitPocket" in name:
@@ -1786,7 +2162,9 @@ def compute_vertex_weights_py(zone: str, p: Vector, smoothness: float):
     spine_half = max(0.08, (b_up.y - b_low.y) * lerp(0.35, 0.78, sm))
     spine_t = smoothstep(spine_mid - spine_half, spine_mid + spine_half, p.y)
 
-    if zone == "waist_rib":
+    if zone == "cloak_skirt":
+        raw = [("LowerTorso", 1.0)]
+    elif zone == "waist_rib":
         w_up = smoothstep(b_low.y - 0.02, b_low.y + 0.14, p.y) * lerp(0.06, 0.22, sm)
         raw = [("LowerTorso", 1.0 - w_up), ("UpperTorso", w_up)]
     elif zone in ("pocket", "zipper", "mannequin_torso"):
@@ -2176,9 +2554,10 @@ def main():
     dcfg = DETAIL_PRESETS[mode_key]
 
     garment_type = str(CONFIG.get("GARMENT_TYPE", GARMENT_TYPE)).lower()
-    if garment_type not in ("hoodie", "crewneck", "jacket-hood", "jacket"):
+    if garment_type not in ("hoodie", "crewneck", "jacket-hood", "jacket", "cloak-hood", "cloak"):
         garment_type = "hoodie"
-    has_hood = garment_type in ("hoodie", "jacket-hood")
+    has_hood = garment_type in ("hoodie", "jacket-hood", "cloak-hood")
+    is_cloak = garment_type in ("cloak-hood", "cloak")
     is_zip_jacket = garment_type in ("jacket-hood", "jacket")
 
     sub_vp = dcfg["subsurf_vp"]
@@ -2209,31 +2588,44 @@ def main():
         "mannequin_accent": create_mannequin_material("Mat_Mannequin_Accent", colors["mannequin_accent"], 0.62),
     }
 
-    # Build Shared Core Garment Components
-    torso, neck_liner = build_torso(col_hoodie, mats, dcfg)
-    waist_rib = build_waist_rib(col_hoodie, mats, dcfg)
-    sleeve_r, cuff_r, anchor_r = build_sleeve_and_cuff(-1, col_hoodie, mats, dcfg)
-    sleeve_l, cuff_l, anchor_l = build_sleeve_and_cuff(1, col_hoodie, mats, dcfg)
-
+    # Build Garment Components (Cloak silhouettes vs Standard Tops)
     pocket_objs = []
     zipper_objs = []
     collar_objs = []
     hood_down_objs = []
     hood_up_objs = []
     hardware_objs = []
+    hem_objs = []
 
-    if garment_type == "hoodie":
-        pocket_objs = list(build_kangaroo_pocket(col_hoodie, mats, dcfg))
-    elif is_zip_jacket:
-        pocket_objs = build_split_pockets(col_hoodie, mats, dcfg)
-        zipper_objs = build_zipper_assembly(col_hoodie, mats, garment_type == "jacket", dcfg)
-
-    if has_hood:
-        hood_down_objs = list(build_hood_down(col_hood_down, mats, dcfg))
-        hood_up_objs = list(build_hood_up(col_hood_up, mats, dcfg))
-        hardware_objs = build_drawstrings_and_hardware(col_hoodie, mats, dcfg)
+    if is_cloak:
+        torso, neck_liner, hem_lin = build_cloak_body(col_hoodie, mats, dcfg)
+        hem_objs = [hem_lin]
+        sleeve_r, cuff_r, anchor_r = build_cloak_sleeve(-1, col_hoodie, mats, dcfg)
+        sleeve_l, cuff_l, anchor_l = build_cloak_sleeve(1, col_hoodie, mats, dcfg)
+        zipper_objs = build_cloak_zipper(col_hoodie, mats, garment_type == "cloak", dcfg)
+        if has_hood:
+            hood_down_objs = list(build_hood_down(col_hood_down, mats, dcfg))
+            hood_up_objs = list(build_hood_up(col_hood_up, mats, dcfg, deep_cloak=True))
+        else:
+            collar_objs = [build_high_stand_collar(col_hoodie, mats, dcfg)]
     else:
-        collar_objs = [build_rib_collar("bomber" if garment_type == "jacket" else "crewneck", col_hoodie, mats, dcfg)]
+        torso, neck_liner = build_torso(col_hoodie, mats, dcfg)
+        hem_objs = [build_waist_rib(col_hoodie, mats, dcfg)]
+        sleeve_r, cuff_r, anchor_r = build_sleeve_and_cuff(-1, col_hoodie, mats, dcfg)
+        sleeve_l, cuff_l, anchor_l = build_sleeve_and_cuff(1, col_hoodie, mats, dcfg)
+
+        if garment_type == "hoodie":
+            pocket_objs = list(build_kangaroo_pocket(col_hoodie, mats, dcfg))
+        elif is_zip_jacket:
+            pocket_objs = build_split_pockets(col_hoodie, mats, dcfg)
+            zipper_objs = build_zipper_assembly(col_hoodie, mats, garment_type == "jacket", dcfg)
+
+        if has_hood:
+            hood_down_objs = list(build_hood_down(col_hood_down, mats, dcfg))
+            hood_up_objs = list(build_hood_up(col_hood_up, mats, dcfg, deep_cloak=False))
+            hardware_objs = build_drawstrings_and_hardware(col_hoodie, mats, dcfg)
+        else:
+            collar_objs = [build_rib_collar("bomber" if garment_type == "jacket" else "crewneck", col_hoodie, mats, dcfg)]
 
     # Optional Roblox Layered Clothing Cages (Hoodie_InnerCage & Hoodie_OuterCage)
     col_cages = None
@@ -2253,7 +2645,7 @@ def main():
     if CONFIG["INCLUDE_R15_ARMATURE"]:
         arm_obj = build_r15_armature(col_hoodie)
         skin_targets = [
-            torso, neck_liner, waist_rib,
+            torso, neck_liner, *hem_objs,
             sleeve_r, cuff_r, sleeve_l, cuff_l,
             *pocket_objs, *zipper_objs, *collar_objs,
             *hood_down_objs, *hood_up_objs, *hardware_objs, *cage_objs,
@@ -2268,7 +2660,7 @@ def main():
 
     if dcfg["join_single_mesh"]:
         active_parts = [
-            torso, neck_liner, waist_rib,
+            torso, neck_liner, *hem_objs,
             sleeve_r, cuff_r, sleeve_l, cuff_l,
             *pocket_objs, *zipper_objs, *collar_objs,
             *active_hood_objs, *hardware_objs,
@@ -2281,7 +2673,7 @@ def main():
         print(f"[Roblox Garment] Type={garment_type} | Mode=UGC_4K | Single Mesh 'Roblox_Hoodie_UGC' = {tri_count} triangles (Roblox limit: 4,000)")
     else:
         subsurf_targets = [
-            torso, waist_rib, sleeve_r, cuff_r, sleeve_l, cuff_l,
+            torso, *hem_objs, sleeve_r, cuff_r, sleeve_l, cuff_l,
             *pocket_objs, *collar_objs, *hood_down_objs, *hood_up_objs,
         ]
         for obj in subsurf_targets:

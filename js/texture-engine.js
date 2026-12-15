@@ -3184,25 +3184,50 @@ function drawRibBand(ctx, x, y, w, h, ribColor) {
 
 /**
  * Draws a crisp metallic center-front zipper placket, staggered teeth track,
- * slider housing, hanging pull tab, and bottom stopper for zip jackets.
+ * slider housing, hanging pull tab, and bottom stopper for zip jackets & cloaks.
+ * When `trimColor` is provided (long cloaks), flanks the zipper with a sleek
+ * contrasting vertical placket trim.
  */
-function drawClassicFrontZipper(ctx, cx, startY, endY, { pullY = startY + 11 } = {}) {
+function drawClassicFrontZipper(ctx, cx, startY, endY, { pullY = startY + 11, trimColor = null } = {}) {
   ctx.save();
 
-  // Recessed placket shadow & twin topstitching lines on either side
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
-  ctx.fillRect(cx - 5.5, startY, 11, endY - startY);
+  if (trimColor) {
+    // Sleek full-length contrasting vertical placket trim (long cloak style)
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+    ctx.fillRect(cx - 8.5, startY, 17, endY - startY);
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-  ctx.lineWidth = 0.85;
-  ctx.setLineDash([2.2, 1.8]);
-  ctx.beginPath();
-  ctx.moveTo(cx - 6.5, startY + 2);
-  ctx.lineTo(cx - 6.5, endY - 1);
-  ctx.moveTo(cx + 6.5, startY + 2);
-  ctx.lineTo(cx + 6.5, endY - 1);
-  ctx.stroke();
-  ctx.setLineDash([]);
+    ctx.fillStyle = trimColor;
+    ctx.fillRect(cx - 7.2, startY, 14.4, endY - startY);
+
+    // Subtle highlight sheen & stitched outer edges along contrasting trim
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(cx - 6.8, startY, 1.2, endY - startY);
+    ctx.fillRect(cx + 5.6, startY, 1.2, endY - startY);
+
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(cx - 7.3, startY);
+    ctx.lineTo(cx - 7.3, endY);
+    ctx.moveTo(cx + 7.3, startY);
+    ctx.lineTo(cx + 7.3, endY);
+    ctx.stroke();
+  } else {
+    // Recessed placket shadow & twin topstitching lines on either side
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+    ctx.fillRect(cx - 5.5, startY, 11, endY - startY);
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 0.85;
+    ctx.setLineDash([2.2, 1.8]);
+    ctx.beginPath();
+    ctx.moveTo(cx - 6.5, startY + 2);
+    ctx.lineTo(cx - 6.5, endY - 1);
+    ctx.moveTo(cx + 6.5, startY + 2);
+    ctx.lineTo(cx + 6.5, endY - 1);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
   // Dark woven zipper tape
   ctx.fillStyle = '#0d1018';
@@ -3336,12 +3361,118 @@ function drawClassicRibbedCollarBand(ctx, cx, y, ribColor, { isStand = false, is
   ctx.restore();
 }
 
+/**
+ * Draws a tall anime high-collar band with contrasting inner lining trim
+ * for the hoodless High-Collar Long Cloak (`garmentType === 'cloak'`).
+ */
+function drawClassicHighCollarBand(ctx, cx, y, bodyColor, liningColor, { isBack = false } = {}) {
+  const rx = 31;
+  const ry = isBack ? 13 : 16.5;
+  const bandThick = isBack ? 10.5 : 11.5;
+
+  ctx.save();
+
+  // Outer structured high collar shell in bodyColor
+  ctx.strokeStyle = bodyColor;
+  ctx.lineWidth = bandThick;
+  ctx.lineCap = 'butt';
+  ctx.beginPath();
+  ctx.ellipse(cx, y + 2, rx, ry, 0, 0.03 * Math.PI, 0.97 * Math.PI);
+  ctx.stroke();
+
+  // Contrasting inner lining trim along upper collar lip
+  ctx.strokeStyle = liningColor;
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.ellipse(cx, y + 2, rx - bandThick * 0.36, ry - bandThick * 0.36, 0, 0.05 * Math.PI, 0.95 * Math.PI);
+  ctx.stroke();
+
+  // Tailored structured vertical collar crease seams
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+  ctx.lineWidth = 1;
+  for (const frac of [0.22, 0.5, 0.78]) {
+    if (!isBack && frac === 0.5) continue;
+    const a = frac * Math.PI;
+    const x0 = cx + Math.cos(a) * (rx - bandThick * 0.48);
+    const y0 = y + 2 + Math.sin(a) * (ry - bandThick * 0.48);
+    const x1 = cx + Math.cos(a) * (rx + bandThick * 0.48);
+    const y1 = y + 2 + Math.sin(a) * (ry + bandThick * 0.48);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+
+  // Lower seam shadow & crisp stitched collar base line
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.44)';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.ellipse(cx, y + 2.5, rx + bandThick * 0.5, ry + bandThick * 0.5, 0, 0.06 * Math.PI, 0.94 * Math.PI);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.lineWidth = 0.85;
+  ctx.setLineDash([2.4, 1.8]);
+  ctx.beginPath();
+  ctx.ellipse(cx, y + 4.3, rx + bandThick * 0.56, ry + bandThick * 0.56, 0, 0.08 * Math.PI, 0.92 * Math.PI);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Front V-notch split cleanly meeting the full-length contrasting zipper trim
+  if (!isBack) {
+    ctx.fillStyle = liningColor;
+    ctx.beginPath();
+    ctx.moveTo(cx - 8.5, y + 3);
+    ctx.lineTo(cx + 8.5, y + 3);
+    ctx.lineTo(cx + 7.2, y + ry + bandThick * 0.55);
+    ctx.lineTo(cx - 7.2, y + ry + bandThick * 0.55);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Draws a sleek open folded cloak hem with contrasting inner lining rim (no ribbing).
+ */
+function drawClassicCloakOpenHem(ctx, x, y, w, liningColor) {
+  ctx.save();
+  // Soft folded hem shadow gradient
+  const grad = ctx.createLinearGradient(x, y - 9, x, y);
+  grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  grad.addColorStop(0.7, 'rgba(0, 0, 0, 0.24)');
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0.42)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(x, y - 9, w, 9);
+
+  // Subtle double-needle tailored cloak hem stitch
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.lineWidth = 0.85;
+  ctx.setLineDash([2.4, 1.8]);
+  ctx.beginPath();
+  ctx.moveTo(x, y - 5.5);
+  ctx.lineTo(x + w, y - 5.5);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Crisp contrasting inner lining rim visible along the open cloak edge
+  ctx.fillStyle = liningColor;
+  ctx.fillRect(x, y - 2.6, w, 2.6);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.fillRect(x, y - 3.3, w, 0.8);
+  ctx.restore();
+}
+
 export function exportClassicRobloxTemplate(options = {}) {
   const cfg = { ...DEFAULT_OPTIONS, ...options };
-  const VALID_GARMENTS = new Set(['hoodie', 'crewneck', 'jacket-hood', 'jacket']);
+  const VALID_GARMENTS = new Set(['hoodie', 'crewneck', 'jacket-hood', 'jacket', 'cloak-hood', 'cloak']);
   const garmentType = VALID_GARMENTS.has(cfg.garmentType) ? cfg.garmentType : 'hoodie';
-  const hasHood = garmentType === 'hoodie' || garmentType === 'jacket-hood';
-  const hasZipper = garmentType === 'jacket-hood' || garmentType === 'jacket';
+  const isCloak = garmentType === 'cloak-hood' || garmentType === 'cloak';
+  const hasHood = garmentType === 'hoodie' || garmentType === 'jacket-hood' || garmentType === 'cloak-hood';
+  const hasZipper = garmentType === 'jacket-hood' || garmentType === 'jacket' || isCloak;
+  const hasDrawstrings = garmentType === 'hoodie' || garmentType === 'jacket-hood';
+  const hasSplitPockets = garmentType === 'jacket-hood' || garmentType === 'jacket';
 
   const palette = buildGraphicPalette(cfg.graphicColor, cfg.bodyColor);
   const sleevePalette = buildGraphicPalette(cfg.graphicColor, cfg.sleeveColor);
@@ -3386,7 +3517,7 @@ export function exportClassicRobloxTemplate(options = {}) {
   fillUVIsland(ctx, TORSO.front, cfg.bodyColor, { weaveStrength: 0.85, topShadow: 0.08, patternCfg: cfg, patternUnitSize: 128 });
   fillUVIsland(ctx, TORSO.left, cfg.bodyColor, { weaveStrength: 0.75, topShadow: 0.14, patternCfg: cfg, patternUnitSize: 128 });
   fillUVIsland(ctx, TORSO.back, cfg.bodyColor, { weaveStrength: 0.85, topShadow: 0.1, patternCfg: cfg, patternUnitSize: 128 });
-  fillUVIsland(ctx, TORSO.down, cfg.ribColor, { weaveStrength: 0.65 });
+  fillUVIsland(ctx, TORSO.down, isCloak ? cfg.bodyColor : cfg.ribColor, { weaveStrength: 0.65 });
 
   // Torso Top: Garment-specific collar ring + transparent neck hole
   {
@@ -3403,6 +3534,26 @@ export function exportClassicRobloxTemplate(options = {}) {
       ctx.strokeStyle = 'rgba(0,0,0,0.35)';
       ctx.lineWidth = 2;
       ctx.stroke();
+    } else if (garmentType === 'cloak') {
+      // Tall anime high-collar top ring: outer cloak shell + contrasting inner lining trim
+      ctx.fillStyle = cfg.bodyColor;
+      ctx.beginPath();
+      ctx.ellipse(ncx, ncy, 35, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.42)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.fillStyle = rgbaStr(cfg.liningColor, 0.96);
+      ctx.beginPath();
+      ctx.ellipse(ncx, ncy, 30, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Center front trim split meeting the front zipper
+      ctx.fillStyle = cfg.liningColor;
+      ctx.fillRect(ncx - 6, ncy + 12, 12, 12);
+      ctx.fillStyle = '#0d1018';
+      ctx.fillRect(ncx - 2, ncy + 13, 4, 11);
     } else {
       // Ribbed crewneck or stand bomber collar ring around neckline
       const isBomber = garmentType === 'jacket';
@@ -3439,10 +3590,16 @@ export function exportClassicRobloxTemplate(options = {}) {
     ctx.restore();
   }
 
-  // Ribbed Waist Hem across all 4 vertical Torso panels (bottom 15px)
-  const hemH = 15;
-  for (const panel of [TORSO.right, TORSO.front, TORSO.left, TORSO.back]) {
-    drawRibBand(ctx, panel.x, panel.y + panel.h - hemH, panel.w, hemH, cfg.ribColor);
+  // Waist Hem: Ribbed hem on standard garments; sleek open tailored cloak hem (no ribbing) on cloaks
+  const hemH = isCloak ? 0 : 15;
+  if (!isCloak) {
+    for (const panel of [TORSO.right, TORSO.front, TORSO.left, TORSO.back]) {
+      drawRibBand(ctx, panel.x, panel.y + panel.h - hemH, panel.w, hemH, cfg.ribColor);
+    }
+  } else {
+    for (const panel of [TORSO.right, TORSO.front, TORSO.left, TORSO.back]) {
+      drawClassicCloakOpenHem(ctx, panel.x, panel.y + panel.h, panel.w, cfg.liningColor);
+    }
   }
 
   // --- 2. TORSO FRONT DETAILS (Garment-aware Collar, Pockets, Zipper, Drawstrings & Prints) ---
@@ -3483,7 +3640,7 @@ export function exportClassicRobloxTemplate(options = {}) {
     renderZoneStickers(ctx, stickers, 'front', w, h - hemH, { sizeRef: Math.min(w, h) });
     ctx.restore();
 
-    // Garment-specific Front Pockets
+    // Garment-specific Front Pockets (omitted on crewneck & long cloaks)
     const pTopY = y + 76;
     const pBotY = y + h - hemH;
 
@@ -3527,7 +3684,7 @@ export function exportClassicRobloxTemplate(options = {}) {
       ctx.moveTo(x + w - 26, pTopY + 2);
       ctx.lineTo(x + w - 17, pTopY + 14);
       ctx.stroke();
-    } else if (hasZipper) {
+    } else if (hasSplitPockets) {
       // Split Left & Right Front Pockets cleanly separated around the center zipper
       for (const dir of [-1, 1]) {
         const innerX = collarCx + dir * 10;
@@ -3608,17 +3765,23 @@ export function exportClassicRobloxTemplate(options = {}) {
         isBack: false,
         splitCenter: true,
       });
+    } else if (garmentType === 'cloak') {
+      // Tall anime high-collar trim with contrasting inner lining
+      drawClassicHighCollarBand(ctx, collarCx, y, cfg.bodyColor, cfg.liningColor, { isBack: false });
     }
 
-    // Center Front Metallic Zipper Placket (jacket-hood & jacket) — single clean pass from collar to waist hem
+    // Center Front Metallic Zipper Placket (jackets & long cloaks) — single clean pass down full torso
     if (hasZipper) {
       const zipStartY = hasHood ? y + 13 : y + 6;
       const zipPullY = hasHood ? y + 21 : y + 16;
-      drawClassicFrontZipper(ctx, collarCx, zipStartY, y + h, { pullY: zipPullY });
+      drawClassicFrontZipper(ctx, collarCx, zipStartY, y + h, {
+        pullY: zipPullY,
+        trimColor: isCloak ? cfg.liningColor : null,
+      });
     }
 
-    // Metallic Grommet Eyelets + Hanging Drawstrings with Metallic Aglets (hooded garments only)
-    if (hasHood) {
+    // Metallic Grommet Eyelets + Hanging Drawstrings with Metallic Aglets (hoodie & jacket-hood only; omitted on cloaks)
+    if (hasDrawstrings) {
       const eyeletOffset = hasZipper ? 13.5 : 11;
       for (const dir of [-1, 1]) {
         const ex = collarCx + dir * eyeletOffset;
@@ -3663,13 +3826,13 @@ export function exportClassicRobloxTemplate(options = {}) {
     // Transparent notch at very top center of neckline so avatar neck transitions cleanly
     ctx.globalCompositeOperation = 'destination-out';
     ctx.beginPath();
-    ctx.ellipse(collarCx, y, 21, garmentType === 'jacket' ? 5.5 : 7, 0, 0, Math.PI);
+    ctx.ellipse(collarCx, y, 21, garmentType === 'jacket' || garmentType === 'cloak' ? 5.5 : 7, 0, 0, Math.PI);
     ctx.fill();
 
     ctx.restore();
   }
 
-  // --- 3. TORSO BACK DETAILS (Garment-aware Hood Drape vs Ribbed Collar + Back Print) ---
+  // --- 3. TORSO BACK DETAILS (Garment-aware Hood Drape vs Collar + Back Print) ---
   {
     const { x, y, w, h } = TORSO.back;
     const hcx = x + w * 0.5;
@@ -3687,10 +3850,10 @@ export function exportClassicRobloxTemplate(options = {}) {
     ctx.fillStyle = shGrad;
     ctx.fillRect(x, y, w, h);
 
-    // Oversized Back Streetwear Graphic (slightly higher headroom when no hood drapes over upper back)
+    // Oversized Back Streetwear Graphic (more vertical headroom when hoodless or open-hem cloak)
     const backBox = hasHood
-      ? { x: x + 14, y: y + 32, w: 100, h: 78 }
-      : { x: x + 14, y: y + 20, w: 100, h: 86 };
+      ? { x: x + 14, y: y + 32, w: 100, h: isCloak ? 86 : 78 }
+      : { x: x + 14, y: y + 20, w: 100, h: isCloak ? 96 : 86 };
     if (cfg.graphicId && cfg.graphicId !== 'none') {
       renderBackGraphic(ctx, cfg.graphicId, palette, backBox);
     }
@@ -3754,21 +3917,24 @@ export function exportClassicRobloxTemplate(options = {}) {
         isBack: true,
         splitCenter: false,
       });
+    } else if (garmentType === 'cloak') {
+      // Tall anime high-collar back trim (no back hood drape)
+      drawClassicHighCollarBand(ctx, hcx, y - 1, cfg.bodyColor, cfg.liningColor, { isBack: true });
     }
 
     ctx.restore();
   }
 
-  // --- 4. LEFT & RIGHT ARM SLEEVES (With Ribbed Cuffs & Transparent Hands) ---
-  const cuffStartOffset = 94; // y = 355 + 94 = 449
-  const cuffHeight = 15; // ends at 464, leaving bottom 19px transparent for hands!
+  // --- 4. LEFT & RIGHT ARM SLEEVES (Ribbed Cuffs vs Wide Open Cloak Sleeve Hems; Transparent Hands) ---
+  const cuffStartOffset = isCloak ? 109 : 94; // cloak runs clean open sleeve down to y=464; standard has 15px rib cuff
+  const cuffHeight = isCloak ? 0 : 15; // both end at y=464, leaving bottom 19px transparent for hands
 
   const renderArmGroup = (arm, outerKey, stickerZone) => {
     fillUVIsland(ctx, arm.up, cfg.sleeveColor, { weaveStrength: 0.75, patternCfg: cfg, patternUnitSize: 128 });
 
     for (const [key, rect] of Object.entries(arm)) {
       if (key === 'up') continue;
-      // Draw sleeve fleece from shoulder down to cuff top (leaving bottom wrist/hand transparent)
+      // Draw sleeve fleece from shoulder down to wrist hem (leaving bottom wrist/hand transparent)
       const sleeveRect = { x: rect.x, y: rect.y, w: rect.w, h: cuffStartOffset };
       fillUVIsland(ctx, sleeveRect, cfg.sleeveColor, {
         weaveStrength: 0.8,
@@ -3810,8 +3976,12 @@ export function exportClassicRobloxTemplate(options = {}) {
         ctx.restore();
       }
 
-      // Ribbed wrist cuff
-      drawRibBand(ctx, rect.x, rect.y + cuffStartOffset, rect.w, cuffHeight, cfg.ribColor);
+      // Ribbed wrist cuff (standard) OR wide open cloak sleeve hem with contrasting lining rim (cloaks)
+      if (!isCloak) {
+        drawRibBand(ctx, rect.x, rect.y + cuffStartOffset, rect.w, cuffHeight, cfg.ribColor);
+      } else {
+        drawClassicCloakOpenHem(ctx, rect.x, rect.y + cuffStartOffset, rect.w, cfg.liningColor);
+      }
     }
   };
 

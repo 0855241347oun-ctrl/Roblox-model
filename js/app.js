@@ -18,6 +18,8 @@ const GARMENT_ICONS = {
   crewneck: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.6 5.4c.9 1.3 2 2 3.4 2s2.5-.7 3.4-2L17.4 6.6l3.6 2.5-1.7 4.2-2.3-1v7.9a1.4 1.4 0 0 1-1.4 1.4H8.4A1.4 1.4 0 0 1 7 20.2v-7.9l-2.3 1L3 9.1l3.6-2.5 2-1.2z"/><path d="M8.4 6.8c1 1.4 2.2 2.1 3.6 2.1s2.6-.7 3.6-2.1"/><line x1="7.2" y1="19" x2="16.8" y2="19"/></svg>`,
   'jacket-hood': `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 4.2C9.6 3.2 10.8 2.8 12 2.8s2.4.4 3.5 1.4L17 6.8l3.8 2.3-1.7 4.2-2.1-.9v7.8a1.4 1.4 0 0 1-1.4 1.4H8.4A1.4 1.4 0 0 1 7 20.2v-7.8l-2.1.9-1.7-4.2L7 6.8l1.5-2.6z"/><line x1="12" y1="7.5" x2="12" y2="21.4"/><line x1="8.7" y1="15.8" x2="10.4" y2="17.8"/><line x1="15.3" y1="15.8" x2="13.6" y2="17.8"/></svg>`,
   jacket: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.2h6l1.8 2.4 4.2 2.5-1.7 4.2-2.3-1v7.9a1.4 1.4 0 0 1-1.4 1.4H8.4A1.4 1.4 0 0 1 7 20.2v-7.9l-2.3 1L3 9.1l4.2-2.5L9 4.2z"/><path d="M9 6.6h6"/><line x1="12" y1="6.6" x2="12" y2="21.4"/><line x1="8.7" y1="15.8" x2="10.4" y2="17.8"/><line x1="15.3" y1="15.8" x2="13.6" y2="17.8"/></svg>`,
+  'cloak-hood': `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.6 3.5C9.6 2.5 10.8 2.1 12 2.1s2.4.4 3.4 1.4L16.8 6l4.4 2.7-1.6 4.8-2.6-.7 1.3 8.8H5.7l1.3-8.8-2.6.7-1.6-4.8L7.2 6l1.4-2.5z"/><path d="M9.7 5.8c.7.7 1.5 1.1 2.3 1.1s1.6-.4 2.3-1.1"/><line x1="12" y1="7" x2="12" y2="21.6"/></svg>`,
+  cloak: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.1 2.8h5.8l1.7 3.2 4.6 2.7-1.6 4.8-2.6-.7 1.3 8.8H5.7l1.3-8.8-2.6.7-1.6-4.8L7.4 6l1.7-3.2z"/><path d="M9.3 5.4L12 7.2l2.7-1.8"/><line x1="12" y1="7.2" x2="12" y2="21.6"/></svg>`,
 };
 
 const COLOR_KEYS = [
@@ -138,8 +140,8 @@ function createInitialState() {
     customOffsetY: 0.0,
 
     hoodUp: Boolean(defaults.hoodUp),
-    garmentType: 'hoodie', // 'hoodie' | 'crewneck' | 'jacket-hood' | 'jacket'
-    detailLevel: 'ugc', // 'ugc' (<=4,000 tris) | 'hd' (~30k tris)
+    garmentType: 'hoodie', // 'hoodie' | 'crewneck' | 'jacket-hood' | 'jacket' | 'cloak-hood' | 'cloak'
+    detailLevel: 'ugc', // Roblox UGC <= 4,000 tris mode
     showMannequin: true,
     wireframe: false,
     autoRotate: false,
@@ -224,7 +226,6 @@ class StudioApp {
       loader: document.getElementById('viewport-loader'),
       brandTelemetry: document.getElementById('brand-telemetry'),
       telemetryTris: document.getElementById('telemetry-tris'),
-      detailButtons: Array.from(document.querySelectorAll('[data-detail-level]')),
       toastContainer: document.getElementById('toast-container'),
       mobileScrim: document.getElementById('mobile-drawer-backdrop'),
       stickerDragBanner: document.getElementById('sticker-drag-banner'),
@@ -347,7 +348,6 @@ class StudioApp {
       ugcBudgetIconPass: document.getElementById('ugc-budget-icon-pass'),
       ugcBudgetIconWarn: document.getElementById('ugc-budget-icon-warn'),
       ugcBudgetStatusText: document.getElementById('ugc-budget-status-text'),
-      btnExportSwitchUgc: document.getElementById('btn-export-switch-ugc'),
       swExportSingleMesh: document.getElementById('sw-export-single-mesh'),
       swExportRig: document.getElementById('sw-export-rig'),
       swExportCage: document.getElementById('sw-export-cage'),
@@ -419,12 +419,10 @@ class StudioApp {
       this.dom.brandTelemetry.classList.toggle('is-hd-mode', !ugcPass);
     }
     if (this.dom.telemetryTris) {
-      this.dom.telemetryTris.textContent = ugcPass
-        ? `${formatNumber(tris)} / 4,000 Tris`
-        : `${formatNumber(tris)} Tris · HD`;
+      this.dom.telemetryTris.textContent = `${formatNumber(tris)} / 4,000 Tris`;
     }
 
-    // Sync Export Tab UGC Triangle Budget Card
+    // Sync Export Modal UGC Triangle Budget Card
     if (this.dom.ugcBudgetCard) {
       this.dom.ugcBudgetCard.classList.toggle('is-over-budget', !ugcPass);
     }
@@ -446,10 +444,7 @@ class StudioApp {
     if (this.dom.ugcBudgetStatusText) {
       this.dom.ugcBudgetStatusText.textContent = ugcPass
         ? 'ผ่านเกณฑ์ Roblox UGC Marketplace'
-        : 'โหมด Studio HD · สลับเป็น UGC ≤4K ก่อนลงขาย';
-    }
-    if (this.dom.btnExportSwitchUgc) {
-      this.dom.btnExportSwitchUgc.hidden = ugcPass;
+        : 'เกินงบ 4,000 Tris สำหรับ Roblox UGC';
     }
   }
 
@@ -527,6 +522,7 @@ class StudioApp {
       btn.type = 'button';
       btn.className = 'garment-card';
       btn.dataset.garmentId = g.id;
+      btn.dataset.garment = g.id;
       btn.setAttribute('aria-pressed', String(this.state.garmentType === g.id));
 
       const iconSvg = GARMENT_ICONS[g.id] || GARMENT_ICONS.hoodie;
@@ -1167,9 +1163,6 @@ class StudioApp {
     for (const btn of this.dom.backdropButtons) {
       btn.setAttribute('aria-checked', String(btn.dataset.backdropOpt === this.state.backdrop));
     }
-    for (const btn of this.dom.detailButtons) {
-      btn.setAttribute('aria-checked', String(btn.dataset.detailLevel === this.state.detailLevel));
-    }
   }
 
   _syncRigUI() {
@@ -1305,11 +1298,10 @@ class StudioApp {
     }
 
     const isRigged = this.state.exportIncludeRig;
-    const isUgc = this.state.detailLevel === 'ugc';
     if (this.dom.btnExportGlbLabel) {
       this.dom.btnExportGlbLabel.textContent = isRigged
-        ? (isUgc ? 'ส่งออก UGC ≤4K Skinned (.GLB)' : 'ส่งออก HD Skinned R15 (.GLB)')
-        : (isUgc ? 'ส่งออก UGC ≤4K Static (.GLB)' : 'ส่งออก HD Static (.GLB)');
+        ? 'ส่งออก UGC ≤4K Skinned (.GLB)'
+        : 'ส่งออก UGC ≤4K Static (.GLB)';
     }
   }
 
@@ -1698,12 +1690,6 @@ class StudioApp {
       });
     }
 
-    for (const btn of this.dom.detailButtons) {
-      btn.addEventListener('click', () => {
-        this.setDetailLevel(btn.dataset.detailLevel);
-      });
-    }
-
     this.dom.btnLeftPanelToggle?.addEventListener('click', () => {
       this.setLeftPanelOpen(!this.state.leftPanelOpen);
     });
@@ -1789,30 +1775,6 @@ class StudioApp {
       this._updateTelemetry(stats);
       const trisText = formatNumber(stats.hoodieTriangles);
       this.showToast(`เปลี่ยนทรงเป็น ${def.nameTh} (${trisText} Tris)`, 'info');
-    }
-  }
-
-  setDetailLevel(level) {
-    const next = level === 'hd' ? 'hd' : 'ugc';
-    if (next === this.state.detailLevel && this.viewer) return;
-
-    this.state.detailLevel = next;
-    if (next === 'ugc') {
-      this.state.exportMergeSingleMesh = true;
-    }
-
-    this._syncViewportToggleButtons();
-    this._syncExportUI();
-
-    if (this.viewer) {
-      const stats = this.viewer.setDetailLevel(next, this.state);
-      this._updateTelemetry(stats);
-      const trisText = formatNumber(stats.hoodieTriangles);
-      if (next === 'ugc') {
-        this.showToast(`สลับเป็นโหมด Roblox UGC (${trisText} Tris · ผ่านเกณฑ์ ≤4K)`, 'success');
-      } else {
-        this.showToast(`สลับเป็นโหมด Studio HD (${trisText} Tris)`, 'info');
-      }
     }
   }
 
@@ -2304,10 +2266,6 @@ class StudioApp {
       }
     });
 
-    this.dom.btnExportSwitchUgc?.addEventListener('click', () => {
-      this.setDetailLevel('ugc');
-    });
-
     this.dom.swExportSingleMesh?.addEventListener('click', () => {
       this.state.exportMergeSingleMesh = !this.state.exportMergeSingleMesh;
       this._syncExportUI();
@@ -2335,10 +2293,9 @@ class StudioApp {
       const includeMannequin = this.state.exportIncludeMannequin;
       const mergeSingleMesh = this.state.exportMergeSingleMesh;
 
-      const detailTag = this.state.detailLevel === 'ugc' ? 'ugc4k' : 'hd';
       const modeTag = includeRig ? 'rigged' : 'static';
       const garmentSlug = slugifyFilename(this.state.garmentType || 'hoodie');
-      const filename = `roblox-${garmentSlug}-${detailTag}-${modeTag}.glb`;
+      const filename = `roblox-${garmentSlug}-ugc4k-${modeTag}.glb`;
 
       this.dom.btnExportGlb.disabled = true;
       try {
@@ -2350,7 +2307,7 @@ class StudioApp {
           filename,
         });
         const kb = Math.max(1, Math.round((res.byteLength || 0) / 1024));
-        const kindLabel = includeRig ? `${detailTag.toUpperCase()} Skinned .GLB` : `${detailTag.toUpperCase()} Static .GLB`;
+        const kindLabel = includeRig ? 'UGC ≤4K Skinned .GLB' : 'UGC ≤4K Static .GLB';
         this.showToast(`ส่งออก ${filename} (${kindLabel} · ${formatNumber(kb)} KB)`, 'success');
       } catch (err) {
         console.error('GLB export error:', err);

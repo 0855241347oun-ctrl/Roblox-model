@@ -166,17 +166,19 @@ function classifyMeshZone(name) {
     n.includes('HoodDown') ||
     n.includes('NeckLiner') ||
     n.includes('CrewneckCollar') ||
-    n.includes('BomberCollar')
+    n.includes('BomberCollar') ||
+    n.includes('HighCollar')
   ) {
     return 'collar';
   }
+  if (n.includes('CloakHemLining')) return 'cloak_skirt';
   if (n.includes('ZipperSlider') || n.includes('ZipperPull')) return 'zipper_pull';
   if (n.includes('Zipper')) return 'zipper';
   if (n.includes('Drawstring') || n.includes('Grommet') || n.includes('Aglet')) return 'drawstring';
+  if (n.includes('SleeveLining_L') || n.includes('Cuff_L')) return 'cuff_left';
+  if (n.includes('SleeveLining_R') || n.includes('Cuff_R')) return 'cuff_right';
   if (n.includes('Sleeve_L') || n.includes('ShoulderSeam_L')) return 'sleeve_left';
   if (n.includes('Sleeve_R') || n.includes('ShoulderSeam_R')) return 'sleeve_right';
-  if (n.includes('Cuff_L')) return 'cuff_left';
-  if (n.includes('Cuff_R')) return 'cuff_right';
   if (n.includes('WaistRib')) return 'waist_rib';
   if (
     n.includes('KangarooPocket') ||
@@ -271,6 +273,10 @@ function computeVertexWeightsForZone(zone, px, py, pz, bp, smoothness) {
   const spineUpperT = smoothstep(spineMidY - spineHalfSpan, spineMidY + spineHalfSpan, py);
 
   switch (zone) {
+    case 'cloak_skirt': {
+      return [[BONE_INDEX.LowerTorso, 1.0]];
+    }
+
     case 'waist_rib': {
       const upperW = smoothstep(bLower.y - 0.02, bLower.y + 0.14, py) * lerp(0.06, 0.22, sm);
       return [
