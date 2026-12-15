@@ -8,9 +8,17 @@ import {
 } from './texture-engine.js';
 import {
   StudioViewer,
+  GARMENT_TYPES,
   R15_BONE_DEFINITIONS,
   POSE_PRESETS,
 } from './viewer-scene.js';
+
+const GARMENT_ICONS = {
+  hoodie: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 4.2C9.6 3.2 10.8 2.8 12 2.8s2.4.4 3.5 1.4L17 6.8l3.8 2.3-1.7 4.2-2.1-.9v7.8a1.4 1.4 0 0 1-1.4 1.4H8.4A1.4 1.4 0 0 1 7 20.2v-7.8l-2.1.9-1.7-4.2L7 6.8l1.5-2.6z"/><path d="M9.7 7c.7.8 1.5 1.2 2.3 1.2s1.6-.4 2.3-1.2"/><path d="M10.4 8.2v2.4"/><path d="M13.6 8.2v2.4"/><path d="M9.6 15.6h4.8l.7 2.4H8.9l.7-2.4z"/></svg>`,
+  crewneck: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.6 5.4c.9 1.3 2 2 3.4 2s2.5-.7 3.4-2L17.4 6.6l3.6 2.5-1.7 4.2-2.3-1v7.9a1.4 1.4 0 0 1-1.4 1.4H8.4A1.4 1.4 0 0 1 7 20.2v-7.9l-2.3 1L3 9.1l3.6-2.5 2-1.2z"/><path d="M8.4 6.8c1 1.4 2.2 2.1 3.6 2.1s2.6-.7 3.6-2.1"/><line x1="7.2" y1="19" x2="16.8" y2="19"/></svg>`,
+  'jacket-hood': `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 4.2C9.6 3.2 10.8 2.8 12 2.8s2.4.4 3.5 1.4L17 6.8l3.8 2.3-1.7 4.2-2.1-.9v7.8a1.4 1.4 0 0 1-1.4 1.4H8.4A1.4 1.4 0 0 1 7 20.2v-7.8l-2.1.9-1.7-4.2L7 6.8l1.5-2.6z"/><line x1="12" y1="7.5" x2="12" y2="21.4"/><line x1="8.7" y1="15.8" x2="10.4" y2="17.8"/><line x1="15.3" y1="15.8" x2="13.6" y2="17.8"/></svg>`,
+  jacket: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.2h6l1.8 2.4 4.2 2.5-1.7 4.2-2.3-1v7.9a1.4 1.4 0 0 1-1.4 1.4H8.4A1.4 1.4 0 0 1 7 20.2v-7.9l-2.3 1L3 9.1l4.2-2.5L9 4.2z"/><path d="M9 6.6h6"/><line x1="12" y1="6.6" x2="12" y2="21.4"/><line x1="8.7" y1="15.8" x2="10.4" y2="17.8"/><line x1="15.3" y1="15.8" x2="13.6" y2="17.8"/></svg>`,
+};
 
 const COLOR_KEYS = [
   'bodyColor',
@@ -120,6 +128,7 @@ function createInitialState() {
     customOffsetY: 0.0,
 
     hoodUp: Boolean(defaults.hoodUp),
+    garmentType: 'hoodie', // 'hoodie' | 'crewneck' | 'jacket-hood' | 'jacket'
     detailLevel: 'ugc', // 'ugc' (<=4,000 tris) | 'hd' (~30k tris)
     showMannequin: true,
     wireframe: false,
@@ -161,6 +170,7 @@ class StudioApp {
 
   boot() {
     this._cacheDom();
+    this._renderGarmentTypes();
     this._renderPresets();
     this._renderPatterns();
     this._renderStickerLibrary();
@@ -223,6 +233,7 @@ class StudioApp {
         export: document.getElementById('panel-export'),
       },
 
+      garmentGrid: document.getElementById('garment-grid'),
       presetGrid: document.getElementById('preset-grid'),
       btnSyncColors: document.getElementById('btn-sync-colors'),
       inputRoughness: document.getElementById('input-roughness'),
@@ -478,6 +489,52 @@ class StudioApp {
   // Dynamic List Renderers
   // -------------------------------------------------------------------------
 
+  _getActiveGarmentDef() {
+    if (!Array.isArray(GARMENT_TYPES)) {
+      return { id: this.state.garmentType, name: 'Pullover Hoodie', nameTh: 'เสื้อฮู้ด', hasHood: true };
+    }
+    return (
+      GARMENT_TYPES.find((g) => g.id === this.state.garmentType) ||
+      GARMENT_TYPES[0] || { id: 'hoodie', name: 'Pullover Hoodie', nameTh: 'เสื้อฮู้ด', hasHood: true }
+    );
+  }
+
+  _renderGarmentTypes() {
+    const container = this.dom.garmentGrid;
+    if (!container || !Array.isArray(GARMENT_TYPES)) return;
+    container.innerHTML = '';
+
+    for (const g of GARMENT_TYPES) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'garment-card';
+      btn.dataset.garmentId = g.id;
+      btn.setAttribute('aria-pressed', String(this.state.garmentType === g.id));
+
+      const iconSvg = GARMENT_ICONS[g.id] || GARMENT_ICONS.hoodie;
+      btn.innerHTML = `
+        <span class="garment-icon-box">${iconSvg}</span>
+        <span class="garment-card-copy">
+          <span class="garment-card-th">${g.nameTh || g.name}</span>
+          <span class="garment-card-en">${g.name}</span>
+        </span>
+      `;
+
+      btn.addEventListener('click', () => {
+        this.setGarmentType(g.id);
+      });
+
+      container.appendChild(btn);
+    }
+  }
+
+  _syncGarmentSelection() {
+    if (!this.dom.garmentGrid) return;
+    this.dom.garmentGrid.querySelectorAll('.garment-card').forEach((card) => {
+      card.setAttribute('aria-pressed', String(card.dataset.garmentId === this.state.garmentType));
+    });
+  }
+
   _renderPresets() {
     const container = this.dom.presetGrid;
     if (!container || !Array.isArray(GRAPHIC_PRESETS)) return;
@@ -687,7 +744,8 @@ class StudioApp {
         this.state.graphicId = style.id;
         this.state.presetId = null;
         this._syncGraphicSelection();
-        this._syncPresetSelection();
+        this._syncGarmentSelection();
+    this._syncPresetSelection();
         this._scheduleDesignUpdate(true);
       });
 
@@ -766,7 +824,8 @@ class StudioApp {
       this.state.fabricRoughness = d.fabricRoughness;
     }
     if (typeof d.hoodUp === 'boolean') {
-      this.state.hoodUp = d.hoodUp;
+      const hasHood = this._getActiveGarmentDef().hasHood !== false;
+      this.state.hoodUp = hasHood ? d.hoodUp : false;
     }
 
     this._syncAllInputsFromState();
@@ -791,6 +850,7 @@ class StudioApp {
       this.dom.valueRoughness.textContent = this.state.fabricRoughness.toFixed(2);
     }
 
+    this._syncGarmentSelection();
     this._syncPresetSelection();
     this._syncPatternUI();
     this._syncStickerStudioUI();
@@ -957,11 +1017,19 @@ class StudioApp {
   }
 
   _syncHoodButton() {
+    const hasHood = this._getActiveGarmentDef().hasHood !== false;
+    if (!hasHood) {
+      this.state.hoodUp = false;
+    }
     if (this.dom.btnHoodToggle) {
-      this.dom.btnHoodToggle.setAttribute('aria-pressed', String(this.state.hoodUp));
+      this.dom.btnHoodToggle.disabled = !hasHood;
+      this.dom.btnHoodToggle.title = hasHood ? 'สวมฮู้ด / ถอดฮู้ด (H)' : 'ทรงนี้ไม่มีฮู้ด';
+      this.dom.btnHoodToggle.setAttribute('aria-pressed', String(hasHood && this.state.hoodUp));
     }
     if (this.dom.hoodToggleLabel) {
-      this.dom.hoodToggleLabel.textContent = this.state.hoodUp ? 'สวมฮู้ด' : 'ฮู้ดลง';
+      this.dom.hoodToggleLabel.textContent = !hasHood
+        ? 'ไม่มีฮู้ด'
+        : (this.state.hoodUp ? 'สวมฮู้ด' : 'ฮู้ดลง');
     }
   }
 
@@ -1443,6 +1511,8 @@ class StudioApp {
   }
 
   toggleHood() {
+    const hasHood = this._getActiveGarmentDef().hasHood !== false;
+    if (!hasHood) return;
     this.state.hoodUp = !this.state.hoodUp;
     this._syncHoodButton();
     if (this.viewer) {
@@ -1492,6 +1562,25 @@ class StudioApp {
     this._syncViewportToggleButtons();
     if (this.viewer) {
       this.viewer.setBackdrop(mode);
+    }
+  }
+
+  setGarmentType(garmentId) {
+    if (!garmentId || garmentId === this.state.garmentType) return;
+    this.state.garmentType = garmentId;
+    const def = this._getActiveGarmentDef();
+    if (def.hasHood === false) {
+      this.state.hoodUp = false;
+    }
+
+    this._syncGarmentSelection();
+    this._syncHoodButton();
+
+    if (this.viewer) {
+      const stats = this.viewer.setGarmentType(garmentId, this.state);
+      this._updateTelemetry(stats);
+      const trisText = formatNumber(stats.hoodieTriangles);
+      this.showToast(`เปลี่ยนทรงเป็น ${def.nameTh} (${trisText} Tris)`, 'info');
     }
   }
 
@@ -1558,7 +1647,8 @@ class StudioApp {
         if (this.dom.hexLabels[key]) {
           this.dom.hexLabels[key].textContent = val.toUpperCase();
         }
-        this._syncPresetSelection();
+        this._syncGarmentSelection();
+    this._syncPresetSelection();
         this._scheduleDesignUpdate(false);
       });
     }
@@ -1769,7 +1859,8 @@ class StudioApp {
         if (this.dom.hexLabels.graphicColor) {
           this.dom.hexLabels.graphicColor.textContent = hex.toUpperCase();
         }
-        this._syncPresetSelection();
+        this._syncGarmentSelection();
+    this._syncPresetSelection();
         this._scheduleDesignUpdate(true);
       });
     }
@@ -2024,8 +2115,8 @@ class StudioApp {
 
       const detailTag = this.state.detailLevel === 'ugc' ? 'ugc4k' : 'hd';
       const modeTag = includeRig ? 'rigged' : 'static';
-      const tag = slugifyFilename(this.state.presetId || this.state.graphicId);
-      const filename = `roblox-hoodie-${tag}-${detailTag}-${modeTag}.glb`;
+      const garmentSlug = slugifyFilename(this.state.garmentType || 'hoodie');
+      const filename = `roblox-${garmentSlug}-${detailTag}-${modeTag}.glb`;
 
       this.dom.btnExportGlb.disabled = true;
       try {
@@ -2038,7 +2129,7 @@ class StudioApp {
         });
         const kb = Math.max(1, Math.round((res.byteLength || 0) / 1024));
         const kindLabel = includeRig ? `${detailTag.toUpperCase()} Skinned .GLB` : `${detailTag.toUpperCase()} Static .GLB`;
-        this.showToast(`ส่งออก ${kindLabel} สำเร็จ (${formatNumber(kb)} KB)`, 'success');
+        this.showToast(`ส่งออก ${filename} (${kindLabel} · ${formatNumber(kb)} KB)`, 'success');
       } catch (err) {
         console.error('GLB export error:', err);
         this.showToast('เกิดข้อผิดพลาดในการส่งออกไฟล์ .GLB', 'error');
@@ -2051,9 +2142,9 @@ class StudioApp {
       if (!this.viewer) return;
       const includeMannequin = this.state.exportIncludeMannequin;
       const includeCage = this.state.exportIncludeCage;
-      const suffix = includeMannequin ? 'r15-full' : 'hoodie-only';
-      const tag = slugifyFilename(this.state.presetId || this.state.graphicId);
-      const filename = `roblox-3d-hoodie-${tag}-${suffix}.obj`;
+      const suffix = includeMannequin ? 'r15-full' : 'only';
+      const garmentSlug = slugifyFilename(this.state.garmentType || 'hoodie');
+      const filename = `roblox-${garmentSlug}-${suffix}.obj`;
 
       try {
         const res = this.viewer.exportOBJ({ includeMannequin, includeCage, filename });
@@ -2067,8 +2158,22 @@ class StudioApp {
 
     this.dom.btnExportClassic?.addEventListener('click', () => {
       try {
-        exportClassicRobloxTemplate(this.state);
-        this.showToast('ดาวน์โหลดเทมเพลต Roblox 585x559 PNG สำเร็จ', 'success');
+        const garmentSlug = slugifyFilename(this.state.garmentType || 'hoodie');
+        const filename = `roblox-${garmentSlug}-classic-585x559.png`;
+        const dataUrl = exportClassicRobloxTemplate({
+          ...this.state,
+          garmentType: this.state.garmentType,
+          download: false,
+        });
+        if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+          const link = document.createElement('a');
+          link.href = dataUrl;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        }
+        this.showToast(`ดาวน์โหลดเทมเพลต 2D (${filename}) สำเร็จ`, 'success');
       } catch (err) {
         console.error('Classic template export error:', err);
         this.showToast('เกิดข้อผิดพลาดในการสร้างเทมเพลต 2D PNG', 'error');
@@ -2077,8 +2182,8 @@ class StudioApp {
 
     this.dom.btnExportSnapshot?.addEventListener('click', () => {
       if (!this.viewer) return;
-      const tag = slugifyFilename(this.state.presetId || this.state.graphicId);
-      const filename = `roblox-3d-hoodie-studio-${tag}.png`;
+      const garmentSlug = slugifyFilename(this.state.garmentType || 'hoodie');
+      const filename = `roblox-${garmentSlug}-studio.png`;
       try {
         this.viewer.captureSnapshotPNG(filename);
         this.showToast('บันทึกภาพหน้าจอสตูดิโอ 3D (.PNG) สำเร็จ', 'success');

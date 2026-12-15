@@ -145,6 +145,7 @@ export const STICKER_LIBRARY = [
 ];
 
 const DEFAULT_OPTIONS = {
+  garmentType: 'hoodie',
   bodyColor: '#14161f',
   sleeveColor: '#14161f',
   ribColor: '#0e1017',
@@ -3181,8 +3182,167 @@ function drawRibBand(ctx, x, y, w, h, ribColor) {
   ctx.restore();
 }
 
+/**
+ * Draws a crisp metallic center-front zipper placket, staggered teeth track,
+ * slider housing, hanging pull tab, and bottom stopper for zip jackets.
+ */
+function drawClassicFrontZipper(ctx, cx, startY, endY, { pullY = startY + 11 } = {}) {
+  ctx.save();
+
+  // Recessed placket shadow & twin topstitching lines on either side
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+  ctx.fillRect(cx - 5.5, startY, 11, endY - startY);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.lineWidth = 0.85;
+  ctx.setLineDash([2.2, 1.8]);
+  ctx.beginPath();
+  ctx.moveTo(cx - 6.5, startY + 2);
+  ctx.lineTo(cx - 6.5, endY - 1);
+  ctx.moveTo(cx + 6.5, startY + 2);
+  ctx.lineTo(cx + 6.5, endY - 1);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Dark woven zipper tape
+  ctx.fillStyle = '#0d1018';
+  ctx.fillRect(cx - 3.2, startY, 6.4, endY - startY);
+
+  // Staggered metallic YKK-style teeth down the full front track
+  for (let ty = startY + 1; ty < endY - 4; ty += 2.4) {
+    // Left tooth
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(cx - 2.3, ty, 2.0, 1.3);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(cx - 2.3, ty, 1.0, 0.6);
+    // Right staggered tooth
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(cx + 0.3, ty + 1.1, 2.0, 1.3);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(cx + 0.5, ty + 1.1, 1.0, 0.6);
+  }
+
+  // Bottom metallic stopper box anchored at waist hem
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(cx - 3.2, endY - 4.5, 6.4, 3.8);
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(cx - 2.4, endY - 4.0, 4.8, 1.2);
+
+  // Zipper slider housing + hanging metallic pull tab
+  const sy = clamp(pullY, startY + 3, endY - 22);
+  // Drop shadow behind slider & tab
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.fillRect(cx - 2.6, sy + 1, 6.2, 6.6);
+  ctx.fillRect(cx - 1.4, sy + 7.2, 3.8, 9.6);
+
+  // Slider housing
+  const sliderGrad = ctx.createLinearGradient(cx - 3, sy, cx + 3, sy + 6);
+  sliderGrad.addColorStop(0, '#f8fafc');
+  sliderGrad.addColorStop(0.5, '#cbd5e1');
+  sliderGrad.addColorStop(1, '#475569');
+  ctx.fillStyle = sliderGrad;
+  ctx.fillRect(cx - 3.0, sy, 6.0, 6.2);
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 0.7;
+  ctx.strokeRect(cx - 3.0, sy, 6.0, 6.2);
+
+  // Hanging pull tab with small cutout slot
+  const tabGrad = ctx.createLinearGradient(cx - 2, sy + 6, cx + 2, sy + 16);
+  tabGrad.addColorStop(0, '#f1f5f9');
+  tabGrad.addColorStop(0.6, '#94a3b8');
+  tabGrad.addColorStop(1, '#64748b');
+  ctx.fillStyle = tabGrad;
+  ctx.beginPath();
+  ctx.moveTo(cx - 1.6, sy + 6.2);
+  ctx.lineTo(cx + 1.6, sy + 6.2);
+  ctx.lineTo(cx + 2.1, sy + 15.6);
+  ctx.lineTo(cx - 2.1, sy + 15.6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(cx - 0.7, sy + 11.4, 1.4, 2.4);
+
+  ctx.restore();
+}
+
+/**
+ * Draws a ribbed collar arc on the neckline (crewneck or stand bomber collar).
+ */
+function drawClassicRibbedCollarBand(ctx, cx, y, ribColor, { isStand = false, isBack = false, splitCenter = false } = {}) {
+  const rgb = parseHexColor(ribColor);
+  const lum = relativeLuminance(rgb);
+  const rx = isStand ? 29 : 28;
+  const ry = isBack ? (isStand ? 10.5 : 7.5) : isStand ? 14.5 : 14;
+  const bandThick = isStand ? 8.5 : 6.2;
+
+  ctx.save();
+
+  // Outer ribbed band arc
+  ctx.strokeStyle = rgbToHex(rgb);
+  ctx.lineWidth = bandThick;
+  ctx.lineCap = 'butt';
+  ctx.beginPath();
+  ctx.ellipse(cx, y + (isStand ? 2 : 1), rx, ry, 0, 0.04 * Math.PI, 0.96 * Math.PI);
+  ctx.stroke();
+
+  // Fine radial knit rib ridges along collar arc
+  ctx.strokeStyle = lum < 0.22 ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1;
+  const steps = 16;
+  for (let i = 1; i < steps; i++) {
+    const a = (0.06 + (i / steps) * 0.88) * Math.PI;
+    const x0 = cx + Math.cos(a) * (rx - bandThick * 0.45);
+    const y0 = y + (isStand ? 2 : 1) + Math.sin(a) * (ry - bandThick * 0.45);
+    const x1 = cx + Math.cos(a) * (rx + bandThick * 0.45);
+    const y1 = y + (isStand ? 2 : 1) + Math.sin(a) * (ry + bandThick * 0.45);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+
+  // Stand bomber collar crisp top rim highlight + subtle inner shadow
+  if (isStand) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.ellipse(cx, y + 2, rx - bandThick * 0.46, ry - bandThick * 0.46, 0, 0.08 * Math.PI, 0.92 * Math.PI);
+    ctx.stroke();
+  }
+
+  // Lower seam shadow & subtle double-needle stitch under collar band
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.ellipse(cx, y + (isStand ? 2.5 : 1.5), rx + bandThick * 0.5, ry + bandThick * 0.5, 0, 0.08 * Math.PI, 0.92 * Math.PI);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 0.8;
+  ctx.setLineDash([2.2, 1.8]);
+  ctx.beginPath();
+  ctx.ellipse(cx, y + (isStand ? 4.2 : 3.2), rx + bandThick * 0.55, ry + bandThick * 0.55, 0, 0.1 * Math.PI, 0.9 * Math.PI);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Center split seam where front jacket zipper meets the stand bomber collar
+  if (splitCenter) {
+    ctx.fillStyle = '#0d1018';
+    ctx.fillRect(cx - 2.6, y + 4, 5.2, ry + bandThick * 0.55);
+  }
+
+  ctx.restore();
+}
+
 export function exportClassicRobloxTemplate(options = {}) {
   const cfg = { ...DEFAULT_OPTIONS, ...options };
+  const VALID_GARMENTS = new Set(['hoodie', 'crewneck', 'jacket-hood', 'jacket']);
+  const garmentType = VALID_GARMENTS.has(cfg.garmentType) ? cfg.garmentType : 'hoodie';
+  const hasHood = garmentType === 'hoodie' || garmentType === 'jacket-hood';
+  const hasZipper = garmentType === 'jacket-hood' || garmentType === 'jacket';
+
   const palette = buildGraphicPalette(cfg.graphicColor, cfg.bodyColor);
   const sleevePalette = buildGraphicPalette(cfg.graphicColor, cfg.sleeveColor);
 
@@ -3228,20 +3388,48 @@ export function exportClassicRobloxTemplate(options = {}) {
   fillUVIsland(ctx, TORSO.back, cfg.bodyColor, { weaveStrength: 0.85, topShadow: 0.1, patternCfg: cfg, patternUnitSize: 128 });
   fillUVIsland(ctx, TORSO.down, cfg.ribColor, { weaveStrength: 0.65 });
 
-  // Torso Top: Collar opening with hood lining rim + transparent neck hole
+  // Torso Top: Garment-specific collar ring + transparent neck hole
   {
     const { x, y, w, h } = TORSO.up;
     const ncx = x + w * 0.5;
     const ncy = y + h * 0.52;
     ctx.save();
-    // Hood rim shading around shoulders
-    ctx.fillStyle = rgbaStr(cfg.liningColor, 0.95);
-    ctx.beginPath();
-    ctx.ellipse(ncx, ncy, 33, 21, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    if (hasHood) {
+      // Hood rim shading around shoulders with contrast lining
+      ctx.fillStyle = rgbaStr(cfg.liningColor, 0.95);
+      ctx.beginPath();
+      ctx.ellipse(ncx, ncy, 33, 21, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else {
+      // Ribbed crewneck or stand bomber collar ring around neckline
+      const isBomber = garmentType === 'jacket';
+      ctx.fillStyle = cfg.ribColor;
+      ctx.beginPath();
+      ctx.ellipse(ncx, ncy, isBomber ? 34 : 32, isBomber ? 22 : 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.38)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Subtle radial knit rib ticks on top collar ring
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(ncx + Math.cos(a) * 24, ncy + Math.sin(a) * 14);
+        ctx.lineTo(ncx + Math.cos(a) * (isBomber ? 33 : 31), ncy + Math.sin(a) * (isBomber ? 21 : 19));
+        ctx.stroke();
+      }
+      if (isBomber) {
+        // Subtle front zipper split notch on bomber collar top edge
+        ctx.fillStyle = '#0d1018';
+        ctx.fillRect(ncx - 2, ncy + 13, 4, 10);
+      }
+    }
 
     // Cut transparent neck hole cleanly
     ctx.globalCompositeOperation = 'destination-out';
@@ -3257,9 +3445,10 @@ export function exportClassicRobloxTemplate(options = {}) {
     drawRibBand(ctx, panel.x, panel.y + panel.h - hemH, panel.w, hemH, cfg.ribColor);
   }
 
-  // --- 2. TORSO FRONT DETAILS (Collar, Drawstrings, Chest Print, Kangaroo Pocket) ---
+  // --- 2. TORSO FRONT DETAILS (Garment-aware Collar, Pockets, Zipper, Drawstrings & Prints) ---
   {
     const { x, y, w, h } = TORSO.front;
+    const collarCx = x + w * 0.5;
     ctx.save();
     ctx.beginPath();
     ctx.rect(x, y, w, h);
@@ -3274,7 +3463,7 @@ export function exportClassicRobloxTemplate(options = {}) {
     ctx.fillStyle = shGrad;
     ctx.fillRect(x, y, w, h);
 
-    // Chest Graphic / Custom Uploaded Image (cleanly framed between collar & kangaroo pocket)
+    // Chest Graphic / Custom Uploaded Image (cleanly framed between collar & lower pockets)
     const chestBox = { x: x + 16, y: y + 21, w: 96, h: 52 };
     if (isDrawableImage(cfg.customImage)) {
       if (cfg.graphicId && cfg.graphicId !== 'none') {
@@ -3294,122 +3483,196 @@ export function exportClassicRobloxTemplate(options = {}) {
     renderZoneStickers(ctx, stickers, 'front', w, h - hemH, { sizeRef: Math.min(w, h) });
     ctx.restore();
 
-    // Kangaroo Pocket (bottom front above ribbed hem)
+    // Garment-specific Front Pockets
     const pTopY = y + 76;
     const pBotY = y + h - hemH;
-    ctx.beginPath();
-    ctx.moveTo(x + 27, pTopY);
-    ctx.lineTo(x + w - 27, pTopY);
-    ctx.lineTo(x + w - 16, pTopY + 13);
-    ctx.lineTo(x + w - 19, pBotY);
-    ctx.lineTo(x + 19, pBotY);
-    ctx.lineTo(x + 16, pTopY + 13);
-    ctx.closePath();
 
-    ctx.fillStyle = cfg.pocketColor;
-    ctx.fill();
-
-    // Pocket depth shading & angled entry shadows
-    const pGrad = ctx.createLinearGradient(x, pTopY, x, pBotY);
-    pGrad.addColorStop(0, 'rgba(255,255,255,0.06)');
-    pGrad.addColorStop(0.6, 'rgba(0,0,0,0.04)');
-    pGrad.addColorStop(1, 'rgba(0,0,0,0.2)');
-    ctx.fillStyle = pGrad;
-    ctx.fill();
-
-    ctx.strokeStyle = 'rgba(0,0,0,0.42)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // Subtle pocket topstitching
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 0.9;
-    ctx.setLineDash([2.5, 2]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Angled hand-entry shadow slots
-    ctx.strokeStyle = 'rgba(0,0,0,0.58)';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(x + 26, pTopY + 2);
-    ctx.lineTo(x + 17, pTopY + 14);
-    ctx.moveTo(x + w - 26, pTopY + 2);
-    ctx.lineTo(x + w - 17, pTopY + 14);
-    ctx.stroke();
-
-    // Front Hood Collar Overlap & Lining Peek
-    const collarCx = x + w * 0.5;
-    ctx.fillStyle = cfg.liningColor;
-    ctx.beginPath();
-    ctx.ellipse(collarCx, y + 3, 27, 13, 0, 0, Math.PI);
-    ctx.fill();
-
-    // Rolled outer collar lip
-    ctx.strokeStyle = cfg.bodyColor;
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.ellipse(collarCx, y + 4, 29, 15, 0, 0.08 * Math.PI, 0.92 * Math.PI);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.ellipse(collarCx, y + 6, 29, 15, 0, 0.12 * Math.PI, 0.88 * Math.PI);
-    ctx.stroke();
-
-    // Metallic Grommet Eyelets + Hanging Drawstrings with Metallic Aglets
-    for (const dir of [-1, 1]) {
-      const ex = collarCx + dir * 11;
-      const ey = y + 17;
-
-      // Eyelet ring
-      ctx.fillStyle = '#0f172a';
+    if (garmentType === 'hoodie') {
+      // Pullover Kangaroo Pocket (bottom front above ribbed hem)
       ctx.beginPath();
-      ctx.arc(ex, ey, 2.6, 0, Math.PI * 2);
+      ctx.moveTo(x + 27, pTopY);
+      ctx.lineTo(x + w - 27, pTopY);
+      ctx.lineTo(x + w - 16, pTopY + 13);
+      ctx.lineTo(x + w - 19, pBotY);
+      ctx.lineTo(x + 19, pBotY);
+      ctx.lineTo(x + 16, pTopY + 13);
+      ctx.closePath();
+
+      ctx.fillStyle = cfg.pocketColor;
       ctx.fill();
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 1.1;
+
+      const pGrad = ctx.createLinearGradient(x, pTopY, x, pBotY);
+      pGrad.addColorStop(0, 'rgba(255,255,255,0.06)');
+      pGrad.addColorStop(0.6, 'rgba(0,0,0,0.04)');
+      pGrad.addColorStop(1, 'rgba(0,0,0,0.2)');
+      ctx.fillStyle = pGrad;
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.42)';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      // Subtle cord drop shadow
-      ctx.strokeStyle = 'rgba(0,0,0,0.38)';
-      ctx.lineWidth = 3;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(ex + 0.8, ey + 1.5);
-      ctx.quadraticCurveTo(ex + dir * 2.4, ey + 16, ex + dir * 1.4, ey + 31);
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 0.9;
+      ctx.setLineDash([2.5, 2]);
       ctx.stroke();
+      ctx.setLineDash([]);
 
-      // Drawstring cord
-      ctx.strokeStyle = cfg.drawstringColor;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(ex, ey + 1);
-      ctx.quadraticCurveTo(ex + dir * 1.6, ey + 15, ex + dir * 0.8, ey + 30);
-      ctx.stroke();
-
-      // Metallic aglet tip
-      ctx.strokeStyle = '#94a3b8';
+      // Angled hand-entry shadow slots
+      ctx.strokeStyle = 'rgba(0,0,0,0.58)';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(ex + dir * 0.9, ey + 27);
-      ctx.lineTo(ex + dir * 0.8, ey + 32);
+      ctx.moveTo(x + 26, pTopY + 2);
+      ctx.lineTo(x + 17, pTopY + 14);
+      ctx.moveTo(x + w - 26, pTopY + 2);
+      ctx.lineTo(x + w - 17, pTopY + 14);
       ctx.stroke();
+    } else if (hasZipper) {
+      // Split Left & Right Front Pockets cleanly separated around the center zipper
+      for (const dir of [-1, 1]) {
+        const innerX = collarCx + dir * 10;
+        const outerTopX = collarCx + dir * 36;
+        const outerMidX = collarCx + dir * 48;
+        const outerBotX = collarCx + dir * 45;
+
+        ctx.beginPath();
+        ctx.moveTo(innerX, pTopY);
+        ctx.lineTo(outerTopX, pTopY);
+        ctx.lineTo(outerMidX, pTopY + 13);
+        ctx.lineTo(outerBotX, pBotY);
+        ctx.lineTo(innerX, pBotY);
+        ctx.closePath();
+
+        ctx.fillStyle = cfg.pocketColor;
+        ctx.fill();
+
+        const pGrad = ctx.createLinearGradient(x, pTopY, x, pBotY);
+        pGrad.addColorStop(0, 'rgba(255,255,255,0.06)');
+        pGrad.addColorStop(0.6, 'rgba(0,0,0,0.04)');
+        pGrad.addColorStop(1, 'rgba(0,0,0,0.22)');
+        ctx.fillStyle = pGrad;
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(0,0,0,0.44)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // Topstitch trim
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 0.85;
+        ctx.setLineDash([2.2, 1.8]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Angled outer welt hand-entry shadow slot
+        ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(outerTopX + dir * 1, pTopY + 2);
+        ctx.lineTo(outerMidX - dir * 1, pTopY + 14);
+        ctx.stroke();
+      }
+    }
+
+    // Garment-specific Front Neckline Collar
+    if (hasHood) {
+      // Hood Collar Overlap & Lining Peek
+      ctx.fillStyle = cfg.liningColor;
+      ctx.beginPath();
+      ctx.ellipse(collarCx, y + 3, 27, 13, 0, 0, Math.PI);
+      ctx.fill();
+
+      // Rolled outer collar lip
+      ctx.strokeStyle = cfg.bodyColor;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(collarCx, y + 4, 29, 15, 0, 0.08 * Math.PI, 0.92 * Math.PI);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(collarCx, y + 6, 29, 15, 0, 0.12 * Math.PI, 0.88 * Math.PI);
+      ctx.stroke();
+    } else if (garmentType === 'crewneck') {
+      // Clean ribbed crewneck collar (no drawstrings, no eyelets)
+      drawClassicRibbedCollarBand(ctx, collarCx, y, cfg.ribColor, {
+        isStand: false,
+        isBack: false,
+        splitCenter: false,
+      });
+    } else if (garmentType === 'jacket') {
+      // Stand ribbed bomber collar cleanly meeting the front zipper
+      drawClassicRibbedCollarBand(ctx, collarCx, y, cfg.ribColor, {
+        isStand: true,
+        isBack: false,
+        splitCenter: true,
+      });
+    }
+
+    // Center Front Metallic Zipper Placket (jacket-hood & jacket) — single clean pass from collar to waist hem
+    if (hasZipper) {
+      const zipStartY = hasHood ? y + 13 : y + 6;
+      const zipPullY = hasHood ? y + 21 : y + 16;
+      drawClassicFrontZipper(ctx, collarCx, zipStartY, y + h, { pullY: zipPullY });
+    }
+
+    // Metallic Grommet Eyelets + Hanging Drawstrings with Metallic Aglets (hooded garments only)
+    if (hasHood) {
+      const eyeletOffset = hasZipper ? 13.5 : 11;
+      for (const dir of [-1, 1]) {
+        const ex = collarCx + dir * eyeletOffset;
+        const ey = y + 17;
+
+        // Eyelet ring
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        // Subtle cord drop shadow
+        ctx.strokeStyle = 'rgba(0,0,0,0.38)';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ex + 0.8, ey + 1.5);
+        ctx.quadraticCurveTo(ex + dir * 2.4, ey + 16, ex + dir * 1.4, ey + 31);
+        ctx.stroke();
+
+        // Drawstring cord
+        ctx.strokeStyle = cfg.drawstringColor;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey + 1);
+        ctx.quadraticCurveTo(ex + dir * 1.6, ey + 15, ex + dir * 0.8, ey + 30);
+        ctx.stroke();
+
+        // Metallic aglet tip
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(ex + dir * 0.9, ey + 27);
+        ctx.lineTo(ex + dir * 0.8, ey + 32);
+        ctx.stroke();
+      }
     }
 
     // Transparent notch at very top center of neckline so avatar neck transitions cleanly
     ctx.globalCompositeOperation = 'destination-out';
     ctx.beginPath();
-    ctx.ellipse(collarCx, y, 21, 7, 0, 0, Math.PI);
+    ctx.ellipse(collarCx, y, 21, garmentType === 'jacket' ? 5.5 : 7, 0, 0, Math.PI);
     ctx.fill();
 
     ctx.restore();
   }
 
-  // --- 3. TORSO BACK DETAILS (Draped Hood Fold + Oversized Streetwear Back Print) ---
+  // --- 3. TORSO BACK DETAILS (Garment-aware Hood Drape vs Ribbed Collar + Back Print) ---
   {
     const { x, y, w, h } = TORSO.back;
+    const hcx = x + w * 0.5;
     ctx.save();
     ctx.beginPath();
     ctx.rect(x, y, w, h);
@@ -3424,8 +3687,10 @@ export function exportClassicRobloxTemplate(options = {}) {
     ctx.fillStyle = shGrad;
     ctx.fillRect(x, y, w, h);
 
-    // Oversized Back Streetwear Graphic (below hood drape, above waist rib)
-    const backBox = { x: x + 14, y: y + 32, w: 100, h: 78 };
+    // Oversized Back Streetwear Graphic (slightly higher headroom when no hood drapes over upper back)
+    const backBox = hasHood
+      ? { x: x + 14, y: y + 32, w: 100, h: 78 }
+      : { x: x + 14, y: y + 20, w: 100, h: 86 };
     if (cfg.graphicId && cfg.graphicId !== 'none') {
       renderBackGraphic(ctx, cfg.graphicId, palette, backBox);
     }
@@ -3436,46 +3701,60 @@ export function exportClassicRobloxTemplate(options = {}) {
     renderZoneStickers(ctx, stickers, 'back', w, h - hemH, { sizeRef: Math.min(w, h) });
     ctx.restore();
 
-    // Sculpted 2D Hood Back Drape layered across upper back
-    const hcx = x + w * 0.5;
-    // Soft shadow cast by hood onto upper back
-    ctx.fillStyle = 'rgba(0,0,0,0.32)';
-    ctx.beginPath();
-    ctx.moveTo(x + 22, y);
-    ctx.quadraticCurveTo(x + 24, y + 31, hcx, y + 33);
-    ctx.quadraticCurveTo(x + w - 24, y + 31, x + w - 22, y);
-    ctx.closePath();
-    ctx.fill();
+    if (hasHood) {
+      // Sculpted 2D Hood Back Drape layered across upper back
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.beginPath();
+      ctx.moveTo(x + 22, y);
+      ctx.quadraticCurveTo(x + 24, y + 31, hcx, y + 33);
+      ctx.quadraticCurveTo(x + w - 24, y + 31, x + w - 22, y);
+      ctx.closePath();
+      ctx.fill();
 
-    // Hood drape outer shell
-    ctx.fillStyle = cfg.bodyColor;
-    ctx.beginPath();
-    ctx.moveTo(x + 24, y);
-    ctx.quadraticCurveTo(x + 26, y + 27, hcx, y + 29);
-    ctx.quadraticCurveTo(x + w - 26, y + 27, x + w - 24, y);
-    ctx.closePath();
-    ctx.fill();
+      // Hood drape outer shell
+      ctx.fillStyle = cfg.bodyColor;
+      ctx.beginPath();
+      ctx.moveTo(x + 24, y);
+      ctx.quadraticCurveTo(x + 26, y + 27, hcx, y + 29);
+      ctx.quadraticCurveTo(x + w - 26, y + 27, x + w - 24, y);
+      ctx.closePath();
+      ctx.fill();
 
-    // Center hood crown seam & draped fold highlight
-    const foldGrad = ctx.createLinearGradient(x, y, x, y + 29);
-    foldGrad.addColorStop(0, 'rgba(255,255,255,0.08)');
-    foldGrad.addColorStop(0.55, 'rgba(0,0,0,0.04)');
-    foldGrad.addColorStop(1, 'rgba(0,0,0,0.22)');
-    ctx.fillStyle = foldGrad;
-    ctx.fill();
+      // Center hood crown seam & draped fold highlight
+      const foldGrad = ctx.createLinearGradient(x, y, x, y + 29);
+      foldGrad.addColorStop(0, 'rgba(255,255,255,0.08)');
+      foldGrad.addColorStop(0.55, 'rgba(0,0,0,0.04)');
+      foldGrad.addColorStop(1, 'rgba(0,0,0,0.22)');
+      ctx.fillStyle = foldGrad;
+      ctx.fill();
 
-    ctx.strokeStyle = 'rgba(0,0,0,0.34)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(hcx, y);
-    ctx.lineTo(hcx, y + 28);
-    ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.34)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(hcx, y);
+      ctx.lineTo(hcx, y + 28);
+      ctx.stroke();
 
-    // Subtle peek of contrast hood lining along top collar fold
-    ctx.fillStyle = cfg.liningColor;
-    ctx.beginPath();
-    ctx.ellipse(hcx, y + 2, 24, 5, 0, 0, Math.PI);
-    ctx.fill();
+      // Subtle peek of contrast hood lining along top collar fold
+      ctx.fillStyle = cfg.liningColor;
+      ctx.beginPath();
+      ctx.ellipse(hcx, y + 2, 24, 5, 0, 0, Math.PI);
+      ctx.fill();
+    } else if (garmentType === 'crewneck') {
+      // Clean ribbed crewneck back neckline (no back hood drape)
+      drawClassicRibbedCollarBand(ctx, hcx, y - 1, cfg.ribColor, {
+        isStand: false,
+        isBack: true,
+        splitCenter: false,
+      });
+    } else if (garmentType === 'jacket') {
+      // Stand ribbed bomber back collar band (no back hood drape)
+      drawClassicRibbedCollarBand(ctx, hcx, y - 1, cfg.ribColor, {
+        isStand: true,
+        isBack: true,
+        splitCenter: false,
+      });
+    }
 
     ctx.restore();
   }
@@ -3545,7 +3824,10 @@ export function exportClassicRobloxTemplate(options = {}) {
   if (options.download !== false && typeof document !== 'undefined') {
     const link = document.createElement('a');
     link.href = dataURL;
-    link.download = 'roblox-hoodie-classic-585x559.png';
+    link.download =
+      typeof options.filename === 'string' && options.filename.trim()
+        ? options.filename.trim()
+        : `roblox-${garmentType}-classic-585x559.png`;
     link.style.display = 'none';
     document.body.appendChild(link);
     link.click();

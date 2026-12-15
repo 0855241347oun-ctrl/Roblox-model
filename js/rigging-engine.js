@@ -162,14 +162,28 @@ function classifyMeshZone(name) {
   const n = name || '';
   if (n.includes('HoodUp_CollarBase')) return 'collar';
   if (n.includes('HoodUp')) return 'hood_up';
-  if (n.includes('HoodDown') || n.includes('NeckLiner')) return 'collar';
+  if (
+    n.includes('HoodDown') ||
+    n.includes('NeckLiner') ||
+    n.includes('CrewneckCollar') ||
+    n.includes('BomberCollar')
+  ) {
+    return 'collar';
+  }
+  if (n.includes('ZipperSlider') || n.includes('ZipperPull')) return 'zipper_pull';
+  if (n.includes('Zipper')) return 'zipper';
   if (n.includes('Drawstring') || n.includes('Grommet') || n.includes('Aglet')) return 'drawstring';
   if (n.includes('Sleeve_L') || n.includes('ShoulderSeam_L')) return 'sleeve_left';
   if (n.includes('Sleeve_R') || n.includes('ShoulderSeam_R')) return 'sleeve_right';
   if (n.includes('Cuff_L')) return 'cuff_left';
   if (n.includes('Cuff_R')) return 'cuff_right';
   if (n.includes('WaistRib')) return 'waist_rib';
-  if (n.includes('KangarooPocket') || n.includes('PocketStitch') || n.includes('PocketBind')) {
+  if (
+    n.includes('KangarooPocket') ||
+    n.includes('SplitPocket') ||
+    n.includes('PocketStitch') ||
+    n.includes('PocketBind')
+  ) {
     return 'pocket';
   }
   if (n.includes('Torso') && n.startsWith('Hoodie_')) return 'torso';
@@ -266,11 +280,16 @@ function computeVertexWeightsForZone(zone, px, py, pz, bp, smoothness) {
     }
 
     case 'pocket':
+    case 'zipper':
     case 'mannequin_torso': {
       return [
         [BONE_INDEX.LowerTorso, 1.0 - spineUpperT],
         [BONE_INDEX.UpperTorso, spineUpperT],
       ];
+    }
+
+    case 'zipper_pull': {
+      return [[BONE_INDEX.UpperTorso, 1.0]];
     }
 
     case 'torso': {

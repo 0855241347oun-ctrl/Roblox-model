@@ -12,7 +12,17 @@
  *     with shared analytical seam normals for seamless studio shading.
  */
 
+export const GARMENT_TYPES = [
+  { id: 'hoodie', name: 'Pullover Hoodie', nameTh: 'เสื้อฮู้ด', hasHood: true },
+  { id: 'crewneck', name: 'Crewneck', nameTh: 'สเวตเตอร์ (ไร้ฮู้ด)', hasHood: false },
+  { id: 'jacket-hood', name: 'Zip Hooded Jacket', nameTh: 'แจ็คเก็ตมีฮู้ด', hasHood: true },
+  { id: 'jacket', name: 'Bomber Jacket', nameTh: 'แจ็คเก็ต (ไร้ฮู้ด)', hasHood: false },
+];
+
+const GARMENT_META = Object.fromEntries(GARMENT_TYPES.map((g) => [g.id, g]));
+
 const DEFAULT_OPTIONS = {
+  garmentType: 'hoodie',
   detailLevel: 'ugc',
   hoodUp: false,
   showMannequin: true,
@@ -27,7 +37,7 @@ const DEFAULT_OPTIONS = {
 };
 
 const DETAIL_PRESETS = {
-  // Strictly <= 3,800 triangles for active visible hoodie (both Hood Down & Hood Up!)
+  // Strictly <= 3,800 triangles for ALL 4 garment types (both Hood Down & Hood Up!)
   // complying with Roblox Marketplace UGC's 4,000-triangle hard cap while keeping sculpted silhouettes.
   ugc: {
     torsoNu: 14,
@@ -41,6 +51,21 @@ const DETAIL_PRESETS = {
     pocketNv: 7,
     pocketInnerNu: 4,
     pocketInnerNv: 3,
+    splitPocketNu: 6,
+    splitPocketNv: 6,
+    splitPocketInnerNu: 3,
+    splitPocketInnerNv: 3,
+    ribCollarNu: 22,
+    ribCollarNv: 6,
+    bomberCollarNu: 22,
+    bomberCollarNv: 7,
+    ribCollarFlutes: 0,
+    zipperTapeNu: 4,
+    zipperTapeNv: 12,
+    zipperTrackNu: 3,
+    zipperTrackNv: 12,
+    zipperTeethWave: false,
+    zipperBoxSegs: 1,
     sleeveNu: 13,
     sleeveNv: 14,
     cuffNu: 13,
@@ -79,6 +104,21 @@ const DETAIL_PRESETS = {
     pocketNv: 22,
     pocketInnerNu: 18,
     pocketInnerNv: 12,
+    splitPocketNu: 16,
+    splitPocketNv: 16,
+    splitPocketInnerNu: 8,
+    splitPocketInnerNv: 8,
+    ribCollarNu: 56,
+    ribCollarNv: 14,
+    bomberCollarNu: 56,
+    bomberCollarNv: 16,
+    ribCollarFlutes: 44,
+    zipperTapeNu: 6,
+    zipperTapeNv: 32,
+    zipperTrackNu: 5,
+    zipperTrackNv: 64,
+    zipperTeethWave: true,
+    zipperBoxSegs: 2,
     sleeveNu: 36,
     sleeveNv: 38,
     cuffNu: 48,
@@ -740,6 +780,384 @@ function buildKangarooPocketGroup(THREE, pocketMat, interiorMat, stitchMat, cfg)
       );
     }
   }
+
+  return group;
+}
+
+// ---------------------------------------------------------------------------
+// Hoodless Ribbed Collars (Crewneck Rib Collar & Stand Bomber Collar)
+// ---------------------------------------------------------------------------
+
+/**
+ * Builds a sculpted 3D ribbed collar for hoodless silhouettes:
+ *   - style = 'crewneck': Classic thick rolled crewneck sweatshirt collar
+ *   - style = 'bomber':   Taller sculpted stand-up bomber / varsity rib collar
+ *                         with a sleek front throat taper meeting the center zipper!
+ */
+function buildRibCollarMesh(THREE, style, ribMat, cfg) {
+  const isBomber = style === 'bomber';
+  const nu = isBomber ? cfg.bomberCollarNu : cfg.ribCollarNu;
+  const nv = isBomber ? cfg.bomberCollarNv : cfg.ribCollarNv;
+  const ribCount = cfg.ribCollarFlutes;
+
+  const collarGeo = buildParametricGrid(
+    THREE,
+    nu,
+    nv,
+    (i, j, nU, nV) => {
+      const uf = i / nU;
+      const theta = (1 - uf) * Math.PI * 2; // Decreasing θ -> outward winding
+      const vf = j / nV; // 0 = outer torso seam → ~0.58 = rolled top crest → 1.0 = inner neck drop
+
+      const sinT = Math.sin(theta);
+      const frontScoop = Math.pow(Math.max(0, sinT), 1.6);
+      const backLift = Math.pow(Math.max(0, -sinT), 1.3);
+
+      // Torso collar rim height at this angle
+      const baseY = 1.668 - 0.066 * frontScoop;
+
+      let collarRise, outerScale, innerScale, topFlare;
+      if (isBomber) {
+        // Stand bomber collar: structured tall rib at sides/back (peaks y ≈ 1.722 with sporty open radius)
+        // clearing the Roblox head bevel cleanly (>= 0.024) while tapering down to the front zipper stop
+        collarRise = 0.048 + 0.006 * backLift - 0.016 * frontScoop;
+        outerScale = 1.135;
+        innerScale = 0.905;
+        topFlare = 0.058 * (1 - 0.35 * frontScoop);
+      } else {
+        // Crewneck collar: cozy rolled knit rib band hugging the clavicle & nape cleanly
+        collarRise = 0.034 + 0.005 * backLift - 0.004 * frontScoop;
+        outerScale = 1.055;
+        innerScale = 0.865;
+        topFlare = 0.014;
+      }
+
+      const topY = baseY + collarRise;
+      const crestV = 0.56;
+      let y, radScale, fluteAmp;
+
+      if (vf <= crestV) {
+        const p = vf / crestV; // 0 (base on torso) → 1 (top rim crest)
+        const ang = p * Math.PI * 0.5;
+        y = lerp(baseY - 0.014, topY, Math.sin(ang));
+        radScale = lerp(outerScale, outerScale - 0.045 + topFlare, p) + Math.sin(p * Math.PI) * 0.022;
+        fluteAmp = ribCount > 0 ? 0.0026 * Math.sin(p * Math.PI * 0.92) : 0;
+      } else {
+        const p = (vf - crestV) / (1 - crestV); // 0 (top crest) → 1 (tucked inner return)
+        const ang = p * Math.PI * 0.5;
+        y = lerp(topY, baseY - 0.026, 1 - Math.cos(ang));
+        radScale = lerp(outerScale - 0.045 + topFlare, innerScale, smoothstep(0, 1, p));
+        fluteAmp = ribCount > 0 ? 0.0012 * (1 - p) : 0;
+      }
+
+      const se = superellipse(theta, 0.186 * radScale, 0.175 * radScale, 2.08);
+      const flute = ribCount > 0 ? Math.cos(theta * ribCount) * fluteAmp : 0;
+      const rLen = Math.hypot(se.x, se.z) || 1;
+
+      return {
+        x: se.x + (se.x / rLen) * flute,
+        y,
+        z: se.z + (se.z / rLen) * flute,
+        u: uf * 2.0,
+        v: vf,
+      };
+    },
+    { flipWinding: false }
+  );
+
+  const mesh = new THREE.Mesh(collarGeo, ribMat);
+  mesh.name = isBomber ? 'Hoodie_BomberCollar' : 'Hoodie_CrewneckCollar';
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// ---------------------------------------------------------------------------
+// Split Left & Right Jacket Front Pockets (Clear of Center Metallic Zipper)
+// ---------------------------------------------------------------------------
+
+function buildSplitPocketsGroup(THREE, pocketMat, interiorMat, stitchMat, cfg) {
+  const group = new THREE.Group();
+  group.name = 'Hoodie_SplitPocketsGroup';
+
+  const vTorsoMin = 0.028; // y ≈ 0.976 (flush above waist rib)
+  const vTorsoMax = 0.325; // y ≈ 1.206 (leaves upper chest graphic zone clear)
+  const xInner = 0.052;    // Clean 0.034 breathing gap outside center zipper tape (x = ±0.018)
+
+  function outerXAtV(vf) {
+    const slant = smoothstep(0.20, 0.96, vf);
+    return lerp(0.274, 0.188, slant);
+  }
+
+  for (const side of [-1, 1]) {
+    const suffix = side > 0 ? 'L' : 'R';
+    const nu = cfg.splitPocketNu;
+    const nv = cfg.splitPocketNv;
+
+    // 1. Conformal sculpted split pocket shell with rolled outer hand-entry lip
+    const pouchGeo = buildParametricGrid(
+      THREE,
+      nu,
+      nv,
+      (i, j, nU, nV) => {
+        const uf = i / nU; // 0 = left edge of this pocket, 1 = right edge
+        const vf = j / nV; // 0 = bottom, 1 = top
+
+        // Normalize local coordinate uFromInner ∈ [0, 1]: 0 = sewn inner edge near zipper, 1 = outer hand-entry lip!
+        const uFromInner = side > 0 ? uf : 1 - uf;
+        const vTorso = lerp(vTorsoMin, vTorsoMax, vf);
+        const xOut = outerXAtV(vf);
+
+        let uPos = uFromInner;
+        let lipReturn = 0;
+        if (uFromInner > 0.86) {
+          const p = (uFromInner - 0.86) / 0.14;
+          uPos = 1.0 - p * 0.05;
+          lipReturn = p;
+        } else {
+          uPos = uFromInner / 0.86;
+        }
+
+        const xAbs = lerp(xInner, xOut, uPos);
+        const { pt, nrm } = sampleFrontTorsoAtX(side * xAbs, vTorso);
+
+        const openingF = smoothstep(0.16, 0.34, vf) * (1 - smoothstep(0.90, 1.0, vf));
+        const vertEnv = Math.sin(clamp(vf, 0, 1) * Math.PI);
+        const innerFade = smoothstep(0.0, 0.18, uPos);
+        const outerEdge = smoothstep(0.65, 1.0, uPos);
+
+        const bellyPuff = 0.028 * Math.pow(vertEnv, 0.65) * innerFade * (0.72 + 0.28 * Math.sin(uPos * Math.PI));
+        const openingLift = 0.018 * openingF * outerEdge;
+        const seamSink = -0.0025 * (1 - innerFade * smoothstep(0.0, 0.08, vf) * (1 - smoothstep(0.92, 1.0, vf)));
+
+        let offset = bellyPuff + openingLift + seamSink;
+        if (lipReturn > 0) {
+          offset = Math.max(0.002, offset - lipReturn * (0.020 * openingF + 0.012 * (1 - openingF)));
+        }
+
+        return {
+          x: pt.x + nrm.nx * offset,
+          y: pt.y + nrm.ny * offset,
+          z: pt.z + nrm.nz * offset,
+          u: uf,
+          v: vf,
+        };
+      },
+      { flipWinding: false }
+    );
+
+    const pouchMesh = new THREE.Mesh(pouchGeo, pocketMat);
+    pouchMesh.name = `Hoodie_SplitPocket_${suffix}`;
+    pouchMesh.castShadow = true;
+    pouchMesh.receiveShadow = true;
+    group.add(pouchMesh);
+
+    // 2. Recessed shadow interior backing inside slanted hand opening
+    const innerGeo = buildParametricGrid(
+      THREE,
+      cfg.splitPocketInnerNu,
+      cfg.splitPocketInnerNv,
+      (i, j, nU, nV) => {
+        const uf = i / nU;
+        const vf = lerp(0.08, 0.94, j / nV);
+        const uFromInner = side > 0 ? uf : 1 - uf;
+        const xAbs = lerp(xInner + 0.008, outerXAtV(vf) * 0.96, uFromInner);
+        const { pt, nrm } = sampleFrontTorsoAtX(side * xAbs, lerp(vTorsoMin, vTorsoMax, vf));
+        const off = 0.0045;
+        return {
+          x: pt.x + nrm.nx * off,
+          y: pt.y + nrm.ny * off,
+          z: pt.z + nrm.nz * off,
+          u: uf,
+          v: vf,
+        };
+      },
+      { flipWinding: false }
+    );
+
+    const innerMesh = new THREE.Mesh(innerGeo, interiorMat);
+    innerMesh.name = `Hoodie_SplitPocketInterior_${suffix}`;
+    innerMesh.receiveShadow = true;
+    group.add(innerMesh);
+
+    // 3. Optional Studio HD slanted pocket welt binding stitch
+    if (cfg.includeStitches) {
+      const bindPts = [];
+      for (let k = 0; k <= 12; k++) {
+        const vf = lerp(0.18, 0.95, k / 12);
+        const xAbs = outerXAtV(vf) * 0.98;
+        const { pt, nrm } = sampleFrontTorsoAtX(side * xAbs, lerp(vTorsoMin, vTorsoMax, vf));
+        const openF = smoothstep(0.16, 0.34, vf) * (1 - smoothstep(0.90, 1.0, vf));
+        const off = 0.024 * Math.pow(Math.sin(vf * Math.PI), 0.65) + 0.018 * openF + 0.002;
+        bindPts.push(new THREE.Vector3(pt.x + nrm.nx * off, pt.y + nrm.ny * off, pt.z + nrm.nz * off));
+      }
+      const bindMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bindPts), 18, 0.0034, 6, false),
+        stitchMat
+      );
+      bindMesh.name = `Hoodie_SplitPocketBind_${suffix}`;
+      bindMesh.receiveShadow = true;
+      group.add(bindMesh);
+    }
+  }
+
+  return group;
+}
+
+// ---------------------------------------------------------------------------
+// Center Front 3D Metallic Zipper Placket, Teeth Track & Pull Tab (Jackets)
+// ---------------------------------------------------------------------------
+
+/**
+ * Samples the exact front midline (x = 0, θ = π/2) seamlessly across BOTH the
+ * waist rib (y = 0.864..0.960) and the torso front shell (y = 0.960..1.604)
+ * up into the front collar throat so the 3D zipper hugs every curve cleanly.
+ */
+function sampleFrontMidline(vf, topY) {
+  const yBot = 0.864;
+  const yJoin = 0.964;
+  const yTorsoTop = 1.604;
+  const y = lerp(yBot, topY, clamp(vf, 0, 1));
+
+  if (y < yJoin) {
+    // Waist rib front midline (θ = π/2): smoothly transitions z from 0.248 -> 0.270
+    const p = clamp((y - yBot) / (yJoin - yBot), 0, 1);
+    const z = lerp(0.249, 0.271, smoothstep(0, 1, p)) + Math.sin(p * Math.PI) * 0.003;
+    return { x: 0, y, z, nx: 0, ny: -0.18, nz: 0.984 };
+  }
+
+  if (y <= yTorsoTop) {
+    // Exact inverse lookup on evalTorsoSurface(π/2, v) so zipper sits flush on chest & blouse!
+    let lo = 0.0;
+    let hi = 1.0;
+    for (let iter = 0; iter < 12; iter++) {
+      const mid = 0.5 * (lo + hi);
+      const pt = evalTorsoSurface(Math.PI * 0.5, mid);
+      if (pt.y < y) lo = mid;
+      else hi = mid;
+    }
+    const vBest = 0.5 * (lo + hi);
+    const pt = evalTorsoSurface(Math.PI * 0.5, vBest);
+    const nrm = finiteDiffNormal(evalTorsoSurface, Math.PI * 0.5, clamp(vBest, 0.01, 0.98), 0.0025, 0.0025, true);
+    return { x: 0, y: pt.y, z: pt.z, nx: nrm.nx, ny: nrm.ny, nz: nrm.nz };
+  }
+
+  // Slight extension up front throat of stand bomber collar (y = 1.604..1.642)
+  const p = clamp((y - yTorsoTop) / Math.max(0.01, topY - yTorsoTop), 0, 1);
+  const topPt = evalTorsoSurface(Math.PI * 0.5, 1.0);
+  return {
+    x: 0,
+    y,
+    z: lerp(topPt.z + 0.006, topPt.z + 0.012, p),
+    nx: 0,
+    ny: 0.12,
+    nz: 0.993,
+  };
+}
+
+function buildZipperGroup(THREE, tapeMat, metalMat, isBomber, cfg) {
+  const group = new THREE.Group();
+  group.name = 'Hoodie_ZipperGroup';
+
+  const topY = isBomber ? 1.638 : 1.602;
+
+  // --- 1. Sculpted Fabric Zipper Tape / Placket Backing ---
+  const tapeHalfW = 0.0185;
+  const tapeGeo = buildParametricGrid(
+    THREE,
+    cfg.zipperTapeNu,
+    cfg.zipperTapeNv,
+    (i, j, nU, nV) => {
+      const uf = i / nU; // 0 (-X left) -> 1 (+X right)
+      const vf = j / nV; // 0 (waist bottom) -> 1 (throat collar)
+      const uSigned = uf * 2 - 1;
+      const mid = sampleFrontMidline(vf, topY);
+      // Center rises +0.0055 out of torso; outer tape borders bevel smoothly into fabric
+      const edgeTaper = 1 - Math.pow(Math.abs(uSigned), 3.0);
+      const off = lerp(-0.0015, 0.0055, edgeTaper);
+      return {
+        x: uSigned * tapeHalfW,
+        y: mid.y + mid.ny * off,
+        z: mid.z + mid.nz * off,
+        u: uf * 0.35,
+        v: vf * 2.0,
+      };
+    },
+    { flipWinding: false }
+  );
+
+  const tapeMesh = new THREE.Mesh(tapeGeo, tapeMat);
+  tapeMesh.name = 'Hoodie_ZipperTape';
+  tapeMesh.castShadow = true;
+  tapeMesh.receiveShadow = true;
+  group.add(tapeMesh);
+
+  // --- 2. 3D Metallic Zipper Teeth Track ---
+  const trackHalfW = 0.0068;
+  const trackGeo = buildParametricGrid(
+    THREE,
+    cfg.zipperTrackNu,
+    cfg.zipperTrackNv,
+    (i, j, nU, nV) => {
+      const uf = i / nU;
+      const vf = j / nV;
+      const uSigned = uf * 2 - 1;
+      const mid = sampleFrontMidline(lerp(0.012, 0.992, vf), topY);
+      const crown = Math.cos(uSigned * Math.PI * 0.5);
+      const toothRidge = cfg.zipperTeethWave
+        ? Math.sin(vf * Math.PI * 56.0 + (uSigned > 0 ? 0.8 : -0.8)) * 0.0016 * crown
+        : 0;
+      const off = 0.0052 + 0.0064 * crown + toothRidge;
+      return {
+        x: uSigned * trackHalfW,
+        y: mid.y + mid.ny * off,
+        z: mid.z + mid.nz * off,
+        u: uf,
+        v: vf,
+      };
+    },
+    { flipWinding: false }
+  );
+
+  const trackMesh = new THREE.Mesh(trackGeo, metalMat);
+  trackMesh.name = 'Hoodie_ZipperTrack';
+  trackMesh.castShadow = true;
+  trackMesh.receiveShadow = true;
+  group.add(trackMesh);
+
+  // --- 3. Sculpted Metallic Zipper Slider Carriage & Dangling Pull Tab ---
+  const sliderV = isBomber ? 0.935 : 0.915;
+  const sliderPt = sampleFrontMidline(sliderV, topY);
+  const seg = cfg.zipperBoxSegs;
+
+  const sliderMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.020, 0.024, 0.014, seg, seg, seg),
+    metalMat
+  );
+  sliderMesh.name = 'Hoodie_ZipperSlider';
+  sliderMesh.position.set(
+    0,
+    sliderPt.y + sliderPt.ny * 0.013,
+    sliderPt.z + sliderPt.nz * 0.013
+  );
+  sliderMesh.castShadow = true;
+  sliderMesh.receiveShadow = true;
+  group.add(sliderMesh);
+
+  const pullTabMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.013, 0.044, 0.0055, seg, seg, seg),
+    metalMat
+  );
+  pullTabMesh.name = 'Hoodie_ZipperPullTab';
+  pullTabMesh.position.set(
+    0,
+    sliderPt.y - 0.028 + sliderPt.ny * 0.018,
+    sliderPt.z + 0.008 + sliderPt.nz * 0.018
+  );
+  pullTabMesh.rotation.x = -0.18; // Slight natural gravity hang away from chest
+  pullTabMesh.castShadow = true;
+  pullTabMesh.receiveShadow = true;
+  group.add(pullTabMesh);
 
   return group;
 }
@@ -1835,7 +2253,13 @@ function createFabricMaterial(THREE, colorHex, roughness, extra = {}) {
 export function createRobloxHoodie(THREE, textures = {}, options = {}) {
   const state = { ...DEFAULT_OPTIONS, ...(options || {}) };
   const detailLevel = state.detailLevel === 'hd' ? 'hd' : 'ugc';
+  const garmentType = GARMENT_META[state.garmentType] ? state.garmentType : 'hoodie';
+  const hasHood = GARMENT_META[garmentType].hasHood;
+  const isZipJacket = garmentType === 'jacket-hood' || garmentType === 'jacket';
+
   state.detailLevel = detailLevel;
+  state.garmentType = garmentType;
+  if (!hasHood) state.hoodUp = false;
   const detailCfg = DETAIL_PRESETS[detailLevel];
 
   // --- 1. Create PBR Materials ---
@@ -1940,15 +2364,35 @@ export function createRobloxHoodie(THREE, textures = {}, options = {}) {
   waistRibMesh.receiveShadow = true;
   hoodieGroup.add(waistRibMesh);
 
-  // Sculpted Kangaroo Pocket with Shadowed Openings & Stitch Accents
-  const kangarooPocket = buildKangarooPocketGroup(
-    THREE,
-    materials.pocket,
-    pocketInteriorMat,
-    materials.stitch,
-    detailCfg
-  );
-  hoodieGroup.add(kangarooPocket);
+  // Front Pockets & Optional Center 3D Metallic Zipper
+  if (garmentType === 'hoodie') {
+    const kangarooPocket = buildKangarooPocketGroup(
+      THREE,
+      materials.pocket,
+      pocketInteriorMat,
+      materials.stitch,
+      detailCfg
+    );
+    hoodieGroup.add(kangarooPocket);
+  } else if (isZipJacket) {
+    const splitPockets = buildSplitPocketsGroup(
+      THREE,
+      materials.pocket,
+      pocketInteriorMat,
+      materials.stitch,
+      detailCfg
+    );
+    hoodieGroup.add(splitPockets);
+
+    const zipperGroup = buildZipperGroup(
+      THREE,
+      materials.rib,
+      materials.aglet,
+      garmentType === 'jacket',
+      detailCfg
+    );
+    hoodieGroup.add(zipperGroup);
+  }
 
   // Left (+X) & Right (-X) Dropped-Shoulder Sleeves (independent materials!) + Ribbed Cuffs
   const rightSleeve = buildSleeveAssembly(THREE, -1, materials.rightSleeve, materials.rib, materials.stitch, detailCfg);
@@ -1956,21 +2400,29 @@ export function createRobloxHoodie(THREE, textures = {}, options = {}) {
   hoodieGroup.add(rightSleeve.group);
   hoodieGroup.add(leftSleeve.group);
 
-  // Sculpted 3D Hood — BOTH Down & Up States
-  const hoodDownGroup = buildHoodDownGroup(THREE, materials.body, materials.lining, materials.stitch, detailCfg);
-  const hoodUpGroup = buildHoodUpGroup(THREE, materials.body, materials.lining, materials.stitch, detailCfg);
-  hoodieGroup.add(hoodDownGroup);
-  hoodieGroup.add(hoodUpGroup);
+  // Hooded Garments ('hoodie' & 'jacket-hood') vs Hoodless Ribbed Collars ('crewneck' & 'jacket')
+  let hoodDownGroup = null;
+  let hoodUpGroup = null;
 
-  // Drawstrings, Metallic Grommets & Aglets
-  const drawstringsGroup = buildDrawstringsGroup(
-    THREE,
-    materials.drawstring,
-    materials.aglet,
-    pocketInteriorMat,
-    detailCfg
-  );
-  hoodieGroup.add(drawstringsGroup);
+  if (hasHood) {
+    hoodDownGroup = buildHoodDownGroup(THREE, materials.body, materials.lining, materials.stitch, detailCfg);
+    hoodUpGroup = buildHoodUpGroup(THREE, materials.body, materials.lining, materials.stitch, detailCfg);
+    hoodieGroup.add(hoodDownGroup);
+    hoodieGroup.add(hoodUpGroup);
+
+    const drawstringsGroup = buildDrawstringsGroup(
+      THREE,
+      materials.drawstring,
+      materials.aglet,
+      pocketInteriorMat,
+      detailCfg
+    );
+    hoodieGroup.add(drawstringsGroup);
+  } else {
+    const collarStyle = garmentType === 'jacket' ? 'bomber' : 'crewneck';
+    const ribCollarMesh = buildRibCollarMesh(THREE, collarStyle, materials.rib, detailCfg);
+    hoodieGroup.add(ribCollarMesh);
+  }
 
   // --- 3. Assemble Stylized Roblox R15 Mannequin ---
   const mannequinGroup = buildMannequinGroup(
@@ -1989,6 +2441,10 @@ export function createRobloxHoodie(THREE, textures = {}, options = {}) {
   // --- 5. Interactive API Methods ---
 
   function setHoodUp(isUp) {
+    if (!hasHood || !hoodDownGroup || !hoodUpGroup) {
+      state.hoodUp = false;
+      return;
+    }
     state.hoodUp = Boolean(isUp);
     hoodUpGroup.visible = state.hoodUp;
     hoodDownGroup.visible = !state.hoodUp;
@@ -2150,6 +2606,8 @@ export function createRobloxHoodie(THREE, textures = {}, options = {}) {
     mannequinGroup,
     materials,
     detailLevel,
+    garmentType,
+    hasHood,
     getHoodieTriangleCount,
     setHoodUp,
     setMannequinVisible,

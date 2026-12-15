@@ -4,7 +4,11 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
-import { createRobloxHoodie, resolveStickerZoneFromHit } from './hoodie-geometry.js';
+import {
+  createRobloxHoodie,
+  resolveStickerZoneFromHit,
+  GARMENT_TYPES,
+} from './hoodie-geometry.js';
 import { createFabricTextures } from './texture-engine.js';
 import {
   createHoodieRig,
@@ -12,7 +16,7 @@ import {
   POSE_PRESETS,
 } from './rigging-engine.js';
 
-export { R15_BONE_DEFINITIONS, POSE_PRESETS };
+export { GARMENT_TYPES, R15_BONE_DEFINITIONS, POSE_PRESETS };
 
 /**
  * Curated fashion-studio camera presets tuned for the R15 hoodie proportions
@@ -262,6 +266,8 @@ export class StudioViewer {
 
     this.backdropMode = 'obsidian';
     this.detailLevel = 'ugc';
+    this.garmentType = 'hoodie';
+    this.hasHood = true;
     this.wireframe = false;
     this.mannequinVisible = true;
     this.hoodUp = false;
@@ -345,8 +351,9 @@ export class StudioViewer {
     this._buildStudioStage();
     this.setBackdrop(initialState.backdrop || 'obsidian');
 
-    // Construct PBR Fabric Textures + Procedural 3D Roblox Hoodie
+    // Construct PBR Fabric Textures + Procedural 3D Roblox Garment
     this.detailLevel = initialState.detailLevel === 'hd' ? 'hd' : 'ugc';
+    this.garmentType = initialState.garmentType || 'hoodie';
     this.hoodUp = Boolean(initialState.hoodUp);
     this.mannequinVisible = initialState.showMannequin !== false;
     this.wireframe = Boolean(initialState.wireframe);
@@ -364,10 +371,15 @@ export class StudioViewer {
     this.hoodie = createRobloxHoodie(THREE, this.textures, {
       ...initialState,
       detailLevel: this.detailLevel,
+      garmentType: this.garmentType,
       hoodUp: this.hoodUp,
       showMannequin: this.mannequinVisible,
       wireframe: this.wireframe,
     });
+    this.hasHood = this.hoodie ? this.hoodie.hasHood !== false : true;
+    if (!this.hasHood) {
+      this.hoodUp = false;
+    }
 
     if (this.hoodie && this.hoodie.root) {
       this.scene.add(this.hoodie.root);
@@ -853,12 +865,6 @@ export class StudioViewer {
     this.rig.setManualBoneRotation(boneName, eulerObj);
   }
 
-  /**
-   * Rebuilds the hoodie geometry and R15 rig at the requested detailLevel
-   * ('ugc' <= 4,000 tris vs 'hd' ~30K) while seamlessly preserving all user state
-   * (colors, patterns, stickers, hood state, mannequin, wireframe, rig mode,
-   * custom bone positions, active pose, heatmap, cage, and gizmo) with zero leaks.
-   */
   setDetailLevel(level = 'ugc', designOptions = null) {
     const nextLevel = level === 'hd' ? 'hd' : 'ugc';
     if (designOptions) {
@@ -867,7 +873,35 @@ export class StudioViewer {
     if (nextLevel === this.detailLevel && this.hoodie) {
       return this.getMeshStats();
     }
+    return this._rebuildGarment({
+      detailLevel: nextLevel,
+      garmentType: this.garmentType,
+      designOptions,
+    });
+  }
 
+  setGarmentType(garmentType = 'hoodie', designOptions = null) {
+    const nextType = garmentType || 'hoodie';
+    if (designOptions) {
+      this._lastDesignOptions = { ...designOptions };
+    }
+    if (nextType === this.garmentType && this.hoodie) {
+      return this.getMeshStats();
+    }
+    return this._rebuildGarment({
+      detailLevel: this.detailLevel,
+      garmentType: nextType,
+      designOptions,
+    });
+  }
+
+  /**
+   * Leak-free rebuild helper shared by setDetailLevel and setGarmentType.
+   * Preserves all live user customizations (colors, patterns, stickers,
+   * mannequin, wireframe, rig mode, custom bone positions, active pose,
+   * heatmap, cage, and gizmo) cleanly across silhouette/LOD switches.
+   */
+  _rebuildGarment({ detailLevel, garmentType, designOptions = null }) {
     const prevBonePositions = this.getBonePositions();
     const hadCustomBones = this._hasModifiedBones(prevBonePositions);
     const savedPose = this.activePoseId;
@@ -876,7 +910,6 @@ export class StudioViewer {
       savedManualRots[k] = { ...v };
     }
 
-    // Detach gizmo cleanly before tearing down old rig & geometry
     if (this.transformControls) {
       this.transformControls.detach();
     }
@@ -898,22 +931,32 @@ export class StudioViewer {
       this.hoodie = null;
     }
 
-    this.detailLevel = nextLevel;
-    const opts = this._lastDesignOptions || {};
+    this.detailLevel = detailLevel === 'hd' ? 'hd' : 'ugc';
+    this.garmentType = garmentType || 'hoodie';
+    const opts = designOptions ? { ...designOptions } : (this._lastDesignOptions || {});
 
     this.hoodie = createRobloxHoodie(THREE, this.textures, {
       ...opts,
       detailLevel: this.detailLevel,
+      garmentType: this.garmentType,
       hoodUp: this.hoodUp,
       showMannequin: this.mannequinVisible,
       wireframe: this.wireframe,
     });
 
+    this.hasHood = this.hoodie ? this.hoodie.hasHood !== false : true;
+    if (!this.hasHood) {
+      this.hoodUp = false;
+      if (this.hoodie && typeof this.hoodie.setHoodUp === 'function') {
+        this.hoodie.setHoodUp(false);
+      }
+    }
+
     if (this.hoodie && this.hoodie.root) {
       this.scene.add(this.hoodie.root);
     }
 
-    // Re-attach R15 rig cleanly on the rebuilt hoodie
+    // Re-attach R15 rig cleanly on the rebuilt garment
     this._initRigSystem({ poseId: 'bind' });
 
     if (hadCustomBones && this.rig && typeof this.rig.setBonePosition === 'function') {
@@ -1158,7 +1201,7 @@ export class StudioViewer {
   }
 
   setHoodUp(isUp) {
-    this.hoodUp = Boolean(isUp);
+    this.hoodUp = this.hasHood ? Boolean(isUp) : false;
     if (this.hoodie && typeof this.hoodie.setHoodUp === 'function') {
       this.hoodie.setHoodUp(this.hoodUp);
     }
@@ -1236,6 +1279,8 @@ export class StudioViewer {
         totalTriangles: 0,
         meshCount: 0,
         detailLevel: this.detailLevel,
+        garmentType: this.garmentType,
+        hasHood: this.hasHood,
         ugcPass: true,
       };
     }
@@ -1247,6 +1292,8 @@ export class StudioViewer {
       totalTriangles: totalStats.triangles,
       meshCount: hoodieStats.meshes,
       detailLevel: this.detailLevel,
+      garmentType: this.garmentType,
+      hasHood: this.hasHood,
       ugcPass: hoodieTriangles <= 4000,
     };
   }

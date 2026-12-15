@@ -54,6 +54,13 @@ from mathutils import Vector
 # USER CONFIGURATION
 # =============================================================================
 
+# Garment silhouette style:
+#   "hoodie"      -> Pullover Hoodie (kangaroo pocket, drawstrings, Hood Down & Up)
+#   "crewneck"    -> Crewneck Sweatshirt (ribbed crewneck collar, hoodless, clean front)
+#   "jacket-hood" -> Zip Hooded Jacket (center metallic zipper + pull, split pockets, hood)
+#   "jacket"      -> Bomber Jacket (stand ribbed bomber collar, center zipper + pull, split pockets)
+GARMENT_TYPE = "hoodie"
+
 # Detail tier preset:
 #   "UGC_4K"    -> Strictly <= 3,800 triangles (Roblox Marketplace UGC 4,000-tri cap!),
 #                  joined into a single skinned `Roblox_Hoodie_UGC` mesh by default!
@@ -73,6 +80,20 @@ DETAIL_PRESETS = {
         "pocket_nv": 7,
         "pocket_in_nu": 4,
         "pocket_in_nv": 3,
+        "split_pocket_nu": 6,
+        "split_pocket_nv": 6,
+        "split_pocket_in_nu": 3,
+        "split_pocket_in_nv": 3,
+        "rib_collar_nu": 22,
+        "rib_collar_nv": 6,
+        "bomber_collar_nu": 22,
+        "bomber_collar_nv": 7,
+        "rib_collar_flutes": 0,
+        "zip_tape_nu": 4,
+        "zip_tape_nv": 12,
+        "zip_track_nu": 3,
+        "zip_track_nv": 12,
+        "zip_teeth_wave": False,
         "sleeve_nu": 13,
         "sleeve_nv": 14,
         "cuff_nu": 13,
@@ -110,6 +131,20 @@ DETAIL_PRESETS = {
         "pocket_nv": 18,
         "pocket_in_nu": 14,
         "pocket_in_nv": 10,
+        "split_pocket_nu": 16,
+        "split_pocket_nv": 16,
+        "split_pocket_in_nu": 8,
+        "split_pocket_in_nv": 8,
+        "rib_collar_nu": 56,
+        "rib_collar_nv": 14,
+        "bomber_collar_nu": 56,
+        "bomber_collar_nv": 16,
+        "rib_collar_flutes": 44,
+        "zip_tape_nu": 6,
+        "zip_tape_nv": 32,
+        "zip_track_nu": 5,
+        "zip_track_nv": 64,
+        "zip_teeth_wave": True,
         "sleeve_nu": 32,
         "sleeve_nv": 34,
         "cuff_nu": 40,
@@ -140,6 +175,9 @@ DETAIL_PRESETS = {
 CONFIG = {
     # Clear existing scene objects before generating
     "CLEAR_SCENE": True,
+
+    # Garment style ("hoodie" | "crewneck" | "jacket-hood" | "jacket")
+    "GARMENT_TYPE": GARMENT_TYPE,
 
     # Detail mode ("UGC_4K" <= 3,800 tris single mesh | "STUDIO_HD" high-poly + Subsurf)
     "DETAIL_MODE": DETAIL_MODE,
@@ -890,6 +928,246 @@ def build_kangaroo_pocket(col, mats, dcfg: dict):
     return pouch, inner
 
 
+def build_rib_collar(style: str, col, mats, dcfg: dict):
+    """Builds a sculpted 3D ribbed crewneck or stand bomber collar."""
+    is_bomber = style == "bomber"
+    nu = dcfg["bomber_collar_nu"] if is_bomber else dcfg["rib_collar_nu"]
+    nv = dcfg["bomber_collar_nv"] if is_bomber else dcfg["rib_collar_nv"]
+    rib_count = dcfg["rib_collar_flutes"]
+
+    def eval_fn(i, j, n_u, n_v):
+        uf = i / n_u
+        theta = (1.0 - uf) * math.tau
+        vf = j / n_v
+        sin_t = math.sin(theta)
+        front_scoop = max(0.0, sin_t) ** 1.6
+        back_lift = max(0.0, -sin_t) ** 1.3
+        base_y = 1.668 - 0.066 * front_scoop
+
+        if is_bomber:
+            rise = 0.048 + 0.006 * back_lift - 0.016 * front_scoop
+            outer_sc, inner_sc = 1.135, 0.905
+            top_flare = 0.058 * (1.0 - 0.35 * front_scoop)
+        else:
+            rise = 0.034 + 0.005 * back_lift - 0.004 * front_scoop
+            outer_sc, inner_sc = 1.055, 0.865
+            top_flare = 0.014
+
+        top_y = base_y + rise
+        crest_v = 0.56
+        if vf <= crest_v:
+            p = vf / crest_v
+            y = lerp(base_y - 0.014, top_y, math.sin(p * math.pi * 0.5))
+            rad_sc = lerp(outer_sc, outer_sc - 0.045 + top_flare, p) + math.sin(p * math.pi) * 0.022
+            flute_amp = 0.0026 * math.sin(p * math.pi * 0.92) if rib_count > 0 else 0.0
+        else:
+            p = (vf - crest_v) / (1.0 - crest_v)
+            y = lerp(top_y, base_y - 0.026, 1.0 - math.cos(p * math.pi * 0.5))
+            rad_sc = lerp(outer_sc - 0.045 + top_flare, inner_sc, smoothstep(0.0, 1.0, p))
+            flute_amp = 0.0012 * (1.0 - p) if rib_count > 0 else 0.0
+
+        sx, sz = superellipse(theta, 0.186 * rad_sc, 0.175 * rad_sc, 2.08)
+        flute = math.cos(theta * rib_count) * flute_amp if rib_count > 0 else 0.0
+        r = math.hypot(sx, sz) or 1.0
+        return sx + (sx / r) * flute, y, sz + (sz / r) * flute, uf * 2.0, vf
+
+    return build_quad_grid_object(
+        "Hoodie_BomberCollar" if is_bomber else "Hoodie_CrewneckCollar",
+        nu,
+        nv,
+        eval_fn,
+        col,
+        materials=mats["rib"],
+        flip_winding=False,
+        wrap_u=True,
+        seam_cols=[0],
+    )
+
+
+def build_split_pockets(col, mats, dcfg: dict):
+    """Builds two separate sculpted left & right jacket front pockets clear of center zipper."""
+    v_min, v_max = 0.028, 0.325
+    x_inner = 0.052
+    created = []
+
+    def outer_x(vf: float) -> float:
+        return lerp(0.274, 0.188, smoothstep(0.20, 0.96, vf))
+
+    for side in (-1, 1):
+        sfx = "L" if side > 0 else "R"
+
+        def eval_pouch(i, j, n_u, n_v, _side=side):
+            uf = i / n_u
+            vf = j / n_v
+            u_in = uf if _side > 0 else (1.0 - uf)
+            x_out = outer_x(vf)
+            if u_in > 0.86:
+                p = (u_in - 0.86) / 0.14
+                u_pos = 1.0 - p * 0.05
+                lip_ret = p
+            else:
+                u_pos = u_in / 0.86
+                lip_ret = 0.0
+            x_abs = lerp(x_inner, x_out, u_pos)
+            pt, nrm = sample_front_torso_at_x(_side * x_abs, lerp(v_min, v_max, vf))
+
+            opening = smoothstep(0.16, 0.34, vf) * (1.0 - smoothstep(0.90, 1.0, vf))
+            v_env = math.sin(clamp(vf, 0.0, 1.0) * math.pi)
+            in_fade = smoothstep(0.0, 0.18, u_pos)
+            out_edge = smoothstep(0.65, 1.0, u_pos)
+            off = (
+                0.028 * (v_env ** 0.65) * in_fade * (0.72 + 0.28 * math.sin(u_pos * math.pi))
+                + 0.018 * opening * out_edge
+                - 0.0025 * (1.0 - in_fade * smoothstep(0.0, 0.08, vf) * (1.0 - smoothstep(0.92, 1.0, vf)))
+            )
+            if lip_ret > 0.0:
+                off = max(0.002, off - lip_ret * (0.020 * opening + 0.012 * (1.0 - opening)))
+            p_out = pt + nrm * off
+            return p_out.x, p_out.y, p_out.z, uf, vf
+
+        pouch = build_quad_grid_object(
+            f"Hoodie_SplitPocket_{sfx}",
+            dcfg["split_pocket_nu"],
+            dcfg["split_pocket_nv"],
+            eval_pouch,
+            col,
+            materials=mats["pocket"],
+            flip_winding=False,
+        )
+        created.append(pouch)
+
+        def eval_inner(i, j, n_u, n_v, _side=side):
+            uf = i / n_u
+            vf = lerp(0.08, 0.94, j / n_v)
+            u_in = uf if _side > 0 else (1.0 - uf)
+            x_abs = lerp(x_inner + 0.008, outer_x(vf) * 0.96, u_in)
+            pt, nrm = sample_front_torso_at_x(_side * x_abs, lerp(v_min, v_max, vf))
+            p_out = pt + nrm * 0.0045
+            return p_out.x, p_out.y, p_out.z, uf, vf
+
+        inner = build_quad_grid_object(
+            f"Hoodie_SplitPocketInterior_{sfx}",
+            dcfg["split_pocket_in_nu"],
+            dcfg["split_pocket_in_nv"],
+            eval_inner,
+            col,
+            materials=mats["shadow_interior"],
+            flip_winding=False,
+        )
+        created.append(inner)
+
+    return created
+
+
+def sample_front_midline_py(vf: float, top_y: float):
+    y_bot, y_join, y_torso_top = 0.864, 0.964, 1.604
+    y = lerp(y_bot, top_y, clamp(vf, 0.0, 1.0))
+    if y < y_join:
+        p = clamp((y - y_bot) / (y_join - y_bot), 0.0, 1.0)
+        z = lerp(0.249, 0.271, smoothstep(0.0, 1.0, p)) + math.sin(p * math.pi) * 0.003
+        return Vector((0.0, y, z)), Vector((0.0, -0.18, 0.984)).normalized()
+    if y <= y_torso_top:
+        lo, hi = 0.0, 1.0
+        for _ in range(12):
+            mid = 0.5 * (lo + hi)
+            _, py, _ = eval_torso_surface(math.pi * 0.5, mid)
+            if py < y:
+                lo = mid
+            else:
+                hi = mid
+        vb = 0.5 * (lo + hi)
+        return Vector(eval_torso_surface(math.pi * 0.5, vb)), torso_normal_three(math.pi * 0.5, vb)
+    p = clamp((y - y_torso_top) / max(0.01, top_y - y_torso_top), 0.0, 1.0)
+    _, _, top_z = eval_torso_surface(math.pi * 0.5, 1.0)
+    return Vector((0.0, y, lerp(top_z + 0.006, top_z + 0.012, p))), Vector((0.0, 0.12, 0.993)).normalized()
+
+
+def build_zipper_assembly(col, mats, is_bomber: bool, dcfg: dict):
+    """Builds conformal center front fabric zipper placket, metallic teeth track & pull tab."""
+    top_y = 1.638 if is_bomber else 1.602
+    created = []
+
+    def eval_tape(i, j, n_u, n_v):
+        uf, vf = i / n_u, j / n_v
+        u_s = uf * 2.0 - 1.0
+        pt, nrm = sample_front_midline_py(vf, top_y)
+        off = lerp(-0.0015, 0.0055, 1.0 - (abs(u_s) ** 3.0))
+        p_out = pt + nrm * off
+        return u_s * 0.0185, p_out.y, p_out.z, uf * 0.35, vf * 2.0
+
+    created.append(
+        build_quad_grid_object(
+            "Hoodie_ZipperTape",
+            dcfg["zip_tape_nu"],
+            dcfg["zip_tape_nv"],
+            eval_tape,
+            col,
+            materials=mats["rib"],
+            flip_winding=False,
+        )
+    )
+
+    def eval_track(i, j, n_u, n_v):
+        uf, vf = i / n_u, j / n_v
+        u_s = uf * 2.0 - 1.0
+        pt, nrm = sample_front_midline_py(lerp(0.012, 0.992, vf), top_y)
+        crown = math.cos(u_s * math.pi * 0.5)
+        wave = (
+            math.sin(vf * math.pi * 56.0 + (0.8 if u_s > 0.0 else -0.8)) * 0.0016 * crown
+            if dcfg["zip_teeth_wave"]
+            else 0.0
+        )
+        p_out = pt + nrm * (0.0052 + 0.0064 * crown + wave)
+        return u_s * 0.0068, p_out.y, p_out.z, uf, vf
+
+    created.append(
+        build_quad_grid_object(
+            "Hoodie_ZipperTrack",
+            dcfg["zip_track_nu"],
+            dcfg["zip_track_nv"],
+            eval_track,
+            col,
+            materials=mats["metal"],
+            flip_winding=False,
+        )
+    )
+
+    # Metallic zipper slider carriage & pull tab
+    slider_pt, slider_nrm = sample_front_midline_py(0.935 if is_bomber else 0.915, top_y)
+    for b_name, dims, pos_three, rot_x in (
+        (
+            "Hoodie_ZipperSlider",
+            (0.020, 0.014, 0.024),
+            slider_pt + slider_nrm * 0.013,
+            0.0,
+        ),
+        (
+            "Hoodie_ZipperPullTab",
+            (0.013, 0.0055, 0.044),
+            Vector((0.0, slider_pt.y - 0.028, slider_pt.z + 0.008)) + slider_nrm * 0.018,
+            -0.18,
+        ),
+    ):
+        bm_b = bmesh.new()
+        bmesh.ops.create_cube(bm_b, size=1.0)
+        for v in bm_b.verts:
+            v.co.x *= dims[0]
+            v.co.y *= dims[1]
+            v.co.z *= dims[2]
+        b_mesh = bpy.data.meshes.new(b_name)
+        bm_b.to_mesh(b_mesh)
+        bm_b.free()
+        b_mesh.materials.append(mats["metal"])
+        b_obj = bpy.data.objects.new(b_name, b_mesh)
+        col.objects.link(b_obj)
+        b_obj.location = to_blender(pos_three.x, pos_three.y, pos_three.z)
+        b_obj.rotation_euler = (rot_x, 0.0, 0.0)
+        set_smooth_shading(b_obj)
+        created.append(b_obj)
+
+    return created
+
+
 def compute_sleeve_frames(control_pts, steps: int):
     frames = []
     b_vec = Vector((0.0, 0.0, 1.0))
@@ -1460,8 +1738,12 @@ def classify_rig_zone(name: str) -> str:
         return "collar"
     if "HoodUp" in name:
         return "hood_up"
-    if "HoodDown" in name or "NeckLiner" in name:
+    if "HoodDown" in name or "NeckLiner" in name or "CrewneckCollar" in name or "BomberCollar" in name:
         return "collar"
+    if "ZipperSlider" in name or "ZipperPull" in name:
+        return "zipper_pull"
+    if "Zipper" in name:
+        return "zipper"
     if "Drawstring" in name or "Grommet" in name or "Aglet" in name:
         return "drawstring"
     if "Sleeve_L" in name:
@@ -1474,7 +1756,7 @@ def classify_rig_zone(name: str) -> str:
         return "cuff_right"
     if "WaistRib" in name:
         return "waist_rib"
-    if "KangarooPocket" in name:
+    if "KangarooPocket" in name or "SplitPocket" in name:
         return "pocket"
     if "Torso" in name and name.startswith("Hoodie_"):
         return "torso"
@@ -1507,8 +1789,10 @@ def compute_vertex_weights_py(zone: str, p: Vector, smoothness: float):
     if zone == "waist_rib":
         w_up = smoothstep(b_low.y - 0.02, b_low.y + 0.14, p.y) * lerp(0.06, 0.22, sm)
         raw = [("LowerTorso", 1.0 - w_up), ("UpperTorso", w_up)]
-    elif zone in ("pocket", "mannequin_torso"):
+    elif zone in ("pocket", "zipper", "mannequin_torso"):
         raw = [("LowerTorso", 1.0 - spine_t), ("UpperTorso", spine_t)]
+    elif zone == "zipper_pull":
+        raw = [("UpperTorso", 1.0)]
     elif zone == "torso":
         arm_name = "LeftUpperArm" if p.x >= 0.0 else "RightUpperArm"
         b_sh = R15_BONE_POS[arm_name]
@@ -1890,16 +2174,23 @@ def main():
     if mode_key not in DETAIL_PRESETS:
         mode_key = "UGC_4K"
     dcfg = DETAIL_PRESETS[mode_key]
+
+    garment_type = str(CONFIG.get("GARMENT_TYPE", GARMENT_TYPE)).lower()
+    if garment_type not in ("hoodie", "crewneck", "jacket-hood", "jacket"):
+        garment_type = "hoodie"
+    has_hood = garment_type in ("hoodie", "jacket-hood")
+    is_zip_jacket = garment_type in ("jacket-hood", "jacket")
+
     sub_vp = dcfg["subsurf_vp"]
     sub_rn = dcfg["subsurf_rn"]
     colors = CONFIG["COLORS"]
     rough = CONFIG["FABRIC_ROUGHNESS"]
-    hood_up = bool(CONFIG["HOOD_UP_DEFAULT"])
+    hood_up = bool(CONFIG["HOOD_UP_DEFAULT"]) if has_hood else False
 
     # Collections for clean Blender Outliner organization
     col_hoodie = get_or_create_collection("Roblox_3D_Hoodie")
-    col_hood_down = get_or_create_collection("Hood_Down_State", parent=col_hoodie)
-    col_hood_up = get_or_create_collection("Hood_Up_State", parent=col_hoodie)
+    col_hood_down = get_or_create_collection("Hood_Down_State", parent=col_hoodie) if has_hood else None
+    col_hood_up = get_or_create_collection("Hood_Up_State", parent=col_hoodie) if has_hood else None
 
     # Create PBR Material Library (with independent Left & Right sleeve slots!)
     mats = {
@@ -1918,15 +2209,31 @@ def main():
         "mannequin_accent": create_mannequin_material("Mat_Mannequin_Accent", colors["mannequin_accent"], 0.62),
     }
 
-    # Build 3D Hoodie Components
+    # Build Shared Core Garment Components
     torso, neck_liner = build_torso(col_hoodie, mats, dcfg)
     waist_rib = build_waist_rib(col_hoodie, mats, dcfg)
-    pocket, pocket_inner = build_kangaroo_pocket(col_hoodie, mats, dcfg)
     sleeve_r, cuff_r, anchor_r = build_sleeve_and_cuff(-1, col_hoodie, mats, dcfg)
     sleeve_l, cuff_l, anchor_l = build_sleeve_and_cuff(1, col_hoodie, mats, dcfg)
-    hood_down_objs = build_hood_down(col_hood_down, mats, dcfg)
-    hood_up_objs = build_hood_up(col_hood_up, mats, dcfg)
-    hardware_objs = build_drawstrings_and_hardware(col_hoodie, mats, dcfg)
+
+    pocket_objs = []
+    zipper_objs = []
+    collar_objs = []
+    hood_down_objs = []
+    hood_up_objs = []
+    hardware_objs = []
+
+    if garment_type == "hoodie":
+        pocket_objs = list(build_kangaroo_pocket(col_hoodie, mats, dcfg))
+    elif is_zip_jacket:
+        pocket_objs = build_split_pockets(col_hoodie, mats, dcfg)
+        zipper_objs = build_zipper_assembly(col_hoodie, mats, garment_type == "jacket", dcfg)
+
+    if has_hood:
+        hood_down_objs = list(build_hood_down(col_hood_down, mats, dcfg))
+        hood_up_objs = list(build_hood_up(col_hood_up, mats, dcfg))
+        hardware_objs = build_drawstrings_and_hardware(col_hoodie, mats, dcfg)
+    else:
+        collar_objs = [build_rib_collar("bomber" if garment_type == "jacket" else "crewneck", col_hoodie, mats, dcfg)]
 
     # Optional Roblox Layered Clothing Cages (Hoodie_InnerCage & Hoodie_OuterCage)
     col_cages = None
@@ -1946,43 +2253,45 @@ def main():
     if CONFIG["INCLUDE_R15_ARMATURE"]:
         arm_obj = build_r15_armature(col_hoodie)
         skin_targets = [
-            torso, neck_liner, waist_rib, pocket, pocket_inner,
+            torso, neck_liner, waist_rib,
             sleeve_r, cuff_r, sleeve_l, cuff_l,
+            *pocket_objs, *zipper_objs, *collar_objs,
             *hood_down_objs, *hood_up_objs, *hardware_objs, *cage_objs,
         ]
         if col_mannequin is not None:
             skin_targets.extend(list(col_mannequin.all_objects))
         apply_r15_skinning(arm_obj, skin_targets, CONFIG["WEIGHT_SMOOTHNESS"])
 
-    # In UGC_4K mode: join active visible hoodie parts into ONE single `Roblox_Hoodie_UGC` mesh!
-    # (Inactive hood state stays cleanly tucked & hidden in its alternate collection.)
-    active_hood_objs = hood_up_objs if hood_up else hood_down_objs
-    inactive_col = col_hood_down if hood_up else col_hood_up
+    # In UGC_4K mode: join active visible garment parts into ONE single `Roblox_Hoodie_UGC` mesh!
+    active_hood_objs = (hood_up_objs if hood_up else hood_down_objs) if has_hood else []
+    inactive_col = (col_hood_down if hood_up else col_hood_up) if has_hood else None
 
     if dcfg["join_single_mesh"]:
         active_parts = [
-            torso, neck_liner, waist_rib, pocket, pocket_inner,
+            torso, neck_liner, waist_rib,
             sleeve_r, cuff_r, sleeve_l, cuff_l,
+            *pocket_objs, *zipper_objs, *collar_objs,
             *active_hood_objs, *hardware_objs,
         ]
         ugc_mesh = join_hoodie_into_single_ugc_mesh(active_parts, "Roblox_Hoodie_UGC", col_hoodie, arm_obj)
-        inactive_col.hide_viewport = True
-        inactive_col.hide_render = True
+        if inactive_col is not None:
+            inactive_col.hide_viewport = True
+            inactive_col.hide_render = True
         tri_count = count_triangulated_faces(ugc_mesh) if ugc_mesh else 0
-        print(f"[Roblox Hoodie] Mode=UGC_4K | Single Mesh 'Roblox_Hoodie_UGC' = {tri_count} triangles (Roblox limit: 4,000)")
+        print(f"[Roblox Garment] Type={garment_type} | Mode=UGC_4K | Single Mesh 'Roblox_Hoodie_UGC' = {tri_count} triangles (Roblox limit: 4,000)")
     else:
-        # Studio HD: keep modular parts + apply smooth Subdivision Surface polish AFTER Armature
         subsurf_targets = [
-            torso, waist_rib, pocket, sleeve_r, cuff_r, sleeve_l, cuff_l,
-            *hood_down_objs, *hood_up_objs,
+            torso, waist_rib, sleeve_r, cuff_r, sleeve_l, cuff_l,
+            *pocket_objs, *collar_objs, *hood_down_objs, *hood_up_objs,
         ]
         for obj in subsurf_targets:
             add_subsurf_modifier(obj, sub_vp, sub_rn)
-        col_hood_down.hide_viewport = hood_up
-        col_hood_down.hide_render = hood_up
-        col_hood_up.hide_viewport = not hood_up
-        col_hood_up.hide_render = not hood_up
-        print("[Roblox Hoodie] Mode=STUDIO_HD | Modular Subsurf hoodie generated.")
+        if has_hood:
+            col_hood_down.hide_viewport = hood_up
+            col_hood_down.hide_render = hood_up
+            col_hood_up.hide_viewport = not hood_up
+            col_hood_up.hide_render = not hood_up
+        print(f"[Roblox Garment] Type={garment_type} | Mode=STUDIO_HD | Modular Subsurf garment generated.")
 
     if col_cages is not None:
         show_cages = bool(CONFIG["SHOW_CAGES_BY_DEFAULT"])
@@ -1996,7 +2305,7 @@ def main():
 
     # Optional Smart UV Project for custom edits (Torso/Sleeves already have clean seam UVs)
     if CONFIG["SMART_UV_AUX_PARTS"] and not dcfg["join_single_mesh"]:
-        for obj in (pocket, *hood_down_objs, *hood_up_objs):
+        for obj in (*pocket_objs, *collar_objs, *hood_down_objs, *hood_up_objs):
             bpy.ops.object.select_all(action="DESELECT")
             obj.select_set(True)
             bpy.context.view_layer.objects.active = obj

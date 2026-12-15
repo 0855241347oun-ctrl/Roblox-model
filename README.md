@@ -58,7 +58,12 @@ npx serve -l 8765 .
   - **กระดูก (Bones):** เปิด/ปิดการแสดงโครงกระดูก R15 และจุดข้อต่อ (คีย์ลัด `B`)
   - **ฉากหลังสตูดิโอ (Backdrop):** สลับแสงและบรรยากาศระหว่าง `Obsidian`, `Daylight` และ `Neon`
 
-### 2. แท็บสไตล์ (Presets & Colors)
+### 2. แท็บสไตล์ (Garment Style, Presets & Colors)
+- **เลือกทรงเสื้อ 4 สไตล์ (ทุกทรงผ่านเกณฑ์ `UGC ≤4K` ไม่เกิน 4,000 Tris):**
+  - **เสื้อฮู้ด (`Pullover Hoodie`):** ทรงสวมหัวพร้อมฮู้ดพับ/สวม เชือกฮู้ด และกระเป๋าจิงโจ้
+  - **สเวตเตอร์ ไร้ฮู้ด (`Crewneck`):** คอกลมขอบจั๊มสไตล์สตรีท เรียบเท่ ไม่มีฮู้ดและกระเป๋าหน้า
+  - **แจ็คเก็ตมีฮู้ด (`Zip Hooded Jacket`):** ซิปหน้าโลหะพร้อมหัวซิป กระเป๋าแยกซ้าย-ขวา และฮู้ดพับ/สวมได้
+  - **แจ็คเก็ต ไร้ฮู้ด (`Bomber Jacket`):** ปกคอตั้งขอบจั๊มสไตล์บอมเบอร์ ซิปหน้าโลหะ และกระเป๋าแยกซ้าย-ขวา
 - พรีเซ็ตสตรีทแวร์ 5 สไตล์ (`Obsidian Cyber`, `Tokyo Crimson`, `Sage Minimal`, `Chrome Y2K`, `Neon Oni`)
 - ปรับสีแยกส่วนอิสระ: ตัวเสื้อ, แขนเสื้อ, ขอบจั๊ม, ซับในฮู้ด, เชือกฮู้ด และกระเป๋าหน้า
 - ปรับความหยาบของผิวผ้าคอตตอนฟลีซ (`Fabric Roughness`) พร้อมระบบ PBR Bump/Roughness Weave
@@ -94,7 +99,7 @@ npx serve -l 8765 .
 ## การใช้งานสคริปต์ Blender (`blender/generate_roblox_hoodie.py`) เพื่อนำเข้า Roblox Studio
 
 1. เปิดโปรแกรม **Blender 3.6+** หรือ **Blender 4.x**
-2. สลับไปยังแถบ **Scripting** ด้านบน แล้วเปิดไฟล์ `C:\Projact\roblox-3d-hoodie\blender\generate_roblox_hoodie.py` (ค่าเริ่มต้นตั้ง `DETAIL_MODE = "UGC_4K"` ไม่เกิน 4,000 Tris และรวมเป็นเมช `Roblox_Hoodie_UGC` อัตโนมัติ หรือเปลี่ยนเป็น `"STUDIO_HD"` สำหรับงานเรนเดอร์ละเอียดสูง)
+2. สลับไปยังแถบ **Scripting** ด้านบน แล้วเปิดไฟล์ `C:\Projact\roblox-3d-hoodie\blender\generate_roblox_hoodie.py` (เลือกทรงเสื้อได้ผ่าน `GARMENT_TYPE = "hoodie" | "crewneck" | "jacket-hood" | "jacket"` และค่าเริ่มต้นตั้ง `DETAIL_MODE = "UGC_4K"` ไม่เกิน 4,000 Tris รวมเป็นเมชเดียว `Roblox_Hoodie_UGC` อัตโนมัติ หรือเปลี่ยนเป็น `"STUDIO_HD"` สำหรับงานเรนเดอร์ละเอียดสูง)
 3. กด **Run Script** (`Alt + P`) เพื่อสร้างฮู้ด R15 พร้อม **Armature กระดูก R15**, **Vertex Groups**, **Inner/Outer Cage** และ PBR Fabric Material
 4. ส่งออกเป็น `.glb` หรือ `.fbx` แล้วนำเข้า **Roblox Studio (Avatar > Import 3D)** เพื่อทดสอบด้วย **Accessory Fitting Tool**
 
