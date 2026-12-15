@@ -6,25 +6,31 @@
 
 ## วิธีเปิดใช้งาน 3D Studio Viewer
 
-เนื่องจากเว็บแอปใช้ **ES Modules (`importmap`)** ในการโหลด Three.js v0.170.0 และโมดูลภายใน จำเป็นต้องเปิดผ่าน **Local HTTP Server** (ไม่สามารถดับเบิลคลิกเปิดไฟล์ `index.html` แบบ `file://` โดยตรงได้)
+สามารถใช้งานออนไลน์ผ่าน GitHub Pages ได้ทันทีที่:
+**`https://0855241347oun-ctrl.github.io/Roblox-model/`**
 
-เลือกวิธีใดวิธีหนึ่งต่อไปนี้ภายในโฟลเดอร์ `C:\Projact\roblox-3d-hoodie`:
+หรือรันบนเครื่องของคุณเองในโฟลเดอร์ `C:\Projact\roblox-3d-hoodie` (จำเป็นต้องเปิดผ่าน Local HTTP Server เพราะเว็บแอปใช้ **ES Modules (`importmap`)** โหลด Three.js v0.170.0 และโมดูลภายใน จึงไม่สามารถดับเบิลคลิกเปิดไฟล์ `index.html` แบบ `file://` โดยตรงได้):
 
-### วิธีที่ 1: ใช้ Python (แนะนำ)
+### วิธีที่ 1: ดับเบิลคลิก `start-studio.bat` (ง่ายที่สุด)
+1. เปิดโฟลเดอร์ `C:\Projact\roblox-3d-hoodie` ใน Windows Explorer
+2. ดับเบิลคลิกไฟล์ **`start-studio.bat`**
+3. ระบบจะตรวจหา Python / Node.js ให้อัตโนมัติ เปิดเซิร์ฟเวอร์ที่ `http://localhost:8765` และเปิดหน้าสตูดิโอในเบราว์เซอร์ทันที (หากมีเซิร์ฟเวอร์เปิดอยู่แล้วจะเปิดแท็บเบราว์เซอร์ให้โดยไม่ชนพอร์ต ปิดหน้าต่างคำสั่งหรือกด `Ctrl+C` เพื่อหยุดเซิร์ฟเวอร์)
+
+### วิธีที่ 2: ใช้ Python ผ่าน Terminal
 ```powershell
 cd C:\Projact\roblox-3d-hoodie
 python -m http.server 8765
 ```
 จากนั้นเปิดเบราว์เซอร์ไปที่ `http://localhost:8765`
 
-### วิธีที่ 2: ใช้ Node.js (`npx serve`)
+### วิธีที่ 3: ใช้ Node.js (`npx serve`)
 ```powershell
 cd C:\Projact\roblox-3d-hoodie
 npx serve -l 8765 .
 ```
 จากนั้นเปิดเบราว์เซอร์ไปที่ `http://localhost:8765`
 
-### วิธีที่ 3: ใช้ VS Code Live Server
+### วิธีที่ 4: ใช้ VS Code Live Server
 1. เปิดโฟลเดอร์ `C:\Projact\roblox-3d-hoodie` ใน VS Code
 2. คลิกขวาที่ไฟล์ `index.html` แล้วเลือก **Open with Live Server**
 
@@ -98,6 +104,7 @@ npx serve -l 8765 .
 
 ```text
 roblox-3d-hoodie/
+├── start-studio.bat              # ตัวเปิดใช้งาน 1 คลิกสำหรับ Windows (เปิดเซิร์ฟเวอร์ + เบราว์เซอร์)
 ├── index.html                    # หน้า Studio UI หลัก + Three.js importmap
 ├── css/
 │   ├── tokens.css                # Design Tokens (สี ฟอนต์ ระยะห่าง แอนิเมชัน)
